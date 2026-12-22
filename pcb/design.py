@@ -3,7 +3,7 @@ the parts lists and the JLCPCB order files.
 
 Rev B is built to be assembled complete by JLCPCB: the ADC and RS-232 chips sit on the board
 instead of breakout boards, nearly everything is surface mount, and every wire lands on a
-screw terminal. Rev A (breakouts on headers, wire pads) is in git history at 616f3d3.
+screw terminal. Rev A (breakouts on headers, wire pads) is in git history at 0476031.
 
 Pin numbers are the footprint's pad numbers, checked against the data sheets:
   L9637D (SOIC-8):   1 RX, 2 LO, 3 VCC, 4 TX, 5 GND, 6 K, 7 VS, 8 LI

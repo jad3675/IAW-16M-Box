@@ -12,7 +12,7 @@
 //
 // The ECU conversation runs in its own task on the second core and never waits for anything else:
 // frames for the phone and readings for the page go through queues and are dropped, and counted,
-// if a queue is full. Wiring is in box/docs/hardware.md, the Bluetooth link in box/docs/link.md.
+// if a queue is full. Wiring is in docs/hardware.md, the Bluetooth link in docs/link.md.
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
@@ -606,7 +606,7 @@ void webTask(void*) {
 
 // -------------------------------------------------------------- bench test
 //
-// For the Windows tool in box/tool, over the serial port: a board on a desk, no ECU. Each command
+// For the Windows tool in tool/, over the serial port: a board on a desk, no ECU. Each command
 // is a line beginning with @, and so is each answer. "@bench on" stops the ECU conversation and
 // the BOOT button's usual work. It is refused while an ECU is answering, and ends by itself two
 // minutes after the last command.

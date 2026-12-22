@@ -1,5 +1,5 @@
 // What the ECU's bytes mean, for the outputs the box works out by itself (the wifi page and the
-// AiM stream). The app does its own scaling from the raw bytes; core/.../Model.kt is the
+// AiM stream). The app does its own scaling from the raw bytes; its core/.../Model.kt is the
 // authority and BoxFirmwareTest checks this file against it, value by value.
 #pragma once
 #include <stdint.h>

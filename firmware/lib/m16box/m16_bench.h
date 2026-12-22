@@ -1,7 +1,7 @@
 // The bench test's own exercise of the diagnostic line, for a board on a desk with no ECU: send
 // bytes and check that the line carried them back. Plain C++, so the desk tests can run it
 // against good, dead and noisy lines. The commands that ask for it are in main.cpp, and the
-// Windows tool that sends those is in box/tool.
+// Windows tool that sends those is in tool/.
 #pragma once
 #include <stdint.h>
 #include "m16_guard.h"

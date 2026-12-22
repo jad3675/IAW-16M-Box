@@ -5,9 +5,9 @@ slots of a Hammond 1455C1202 aluminium case (120 x 54 x 23 mm, plastic end panel
 Rev B is drawn to be **assembled complete by JLCPCB**: every part on it comes from
 their library, and every wire lands on a screw terminal.
 
-**Ordered 2026-12-14, not yet received.** 5 boards, 2 of them assembled, $176 shipped with duty
-prepaid. Not built or tested until they arrive. Rev A (breakout boards on headers, solder pads for
-the wires, meant for hand assembly) is in git history at commit `616f3d3`.
+**Arrived 2026-12-22, eight days after ordering.** 5 boards, 2 of them assembled, $176 shipped with
+duty prepaid. Not yet powered or tested. Rev A (breakout boards on headers, solder pads for
+the wires, meant for hand assembly) is in git history at commit `0476031`.
 
 ![top](fab/render-top.png)
 
@@ -105,6 +105,10 @@ on the parts page.
 - K and L each reach the bike through a solder jumper, and the pull-up sits on the
   driver side, so cutting the jumper takes both off the line.
 - Test pads on the signals worth probing.
+
+The address on the back of rev B is the app's repo, where the box used to live. Change it in
+`make_pcb.py` and `make_sch.py` for the next revision, not before: those files still describe the
+boards that were made.
 
 ## Checks
 

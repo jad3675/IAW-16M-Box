@@ -1,7 +1,7 @@
 # Daughter box: the Bluetooth link
 
-Version 1. The box's end is `box/firmware/lib/m16box/m16_proto.h`; the phone's end is
-`core/src/main/kotlin/m16/core/BoxLink.kt`. The tests run one against the other.
+Version 1. The box's end is `firmware/lib/m16box/m16_proto.h`; the phone's end is
+[`core/src/main/kotlin/m16/core/BoxLink.kt`](https://github.com/jad3675/IAW-16M-Diag/blob/main/core/src/main/kotlin/m16/core/BoxLink.kt) in the app. The tests run one against the other.
 
 ## Bluetooth LE
 

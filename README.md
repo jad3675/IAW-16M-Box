@@ -1,4 +1,7 @@
-# Daughter box
+# 16M Box
+
+A diagnostic box for bikes with the Weber-Marelli IAW 1.6M ECU (Ducati 748, 916, 996 and relatives),
+and the companion of the [16M Diag](https://github.com/jad3675/IAW-16M-Diag) Android app.
 
 A small ESP32 board that plugs into the bike's 3-pin diagnostic connector in place of the KKL
 cable. It holds the conversation with the ECU itself and passes the results on by radio, so the
@@ -6,9 +9,9 @@ phone is no longer in the timing path and nothing hangs off its USB port. It can
 two wideband controllers beside the ECU's values, serve a web page to a phone with no app, and
 feed an AiM logger.
 
-**Status: designed, written and tested on a desk. Boards ordered, not yet built or powered.** Two
-rev B boards, fully assembled, were ordered from JLCPCB on 2026-12-14. Nothing here has been on
-real hardware yet. The protocol engine and both ends of the Bluetooth link pass their tests against the
+**Status: designed, written and tested on a desk. Boards here, not yet proven.** Two
+rev B boards, fully assembled by JLCPCB, arrived on 2026-12-22. Nothing here has been shown to work
+on real hardware yet. The protocol engine and both ends of the Bluetooth link pass their tests against the
 simulated ECU, and the ESP32 build compiles. The wiring has been checked against data sheets and
 nothing else. The parts of the firmware that touch hardware (UART, ADC, radio) and the app's
 Bluetooth code have never run.
@@ -24,10 +27,10 @@ Bluetooth code have never run.
 | AiM output, `PROT_UART` | Packets tested against AiM's document; never on a logger |
 | Wifi page and first-run setup | Page logic and the setup rules tested, and a log saved from the page opens in the viewer; never served from a board |
 | App: Box button, session through the box, lambda on the Live tab, in logs and by map cell | Tested through the real firmware built for the desktop; the Bluetooth layer itself has never run |
-| Printed circuit board | Rev B, assembled complete by JLCPCB. Ordered 2026-12-14: 5 boards, 2 assembled. [pcb/](pcb/README.md) |
+| Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md) |
 | K and L lines | Researched: the 1.6M listens on L and answers on K, and diagnostic tools need both connected. The board drives both. [docs/hardware.md](docs/hardware.md#the-l-wire) |
 | Case | Planned, not drawn: printed ABS or ASA, see [docs/enclosure.md](docs/enclosure.md) |
-| A box on a bench, then on the bike | Waiting for boards. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
+| A box on a bench, then on the bike | Next. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
 
 ## What the firmware does
 
@@ -40,7 +43,7 @@ Bluetooth code have never run.
   anyway. If it restarts by itself, it first looks for an ECU still in diagnostic mode.
 - **Stamps each sample** with its own microsecond clock at the first reply of that sample. The app
   uses that clock for row times, so radio delay does not smear a log.
-- **Sends raw ECU bytes** to the app, not scaled values. What a byte means stays in `Model.kt`.
+- **Sends raw ECU bytes** to the app, not scaled values. What a byte means stays in the app's `Model.kt`.
   For the page and the AiM stream the box has to scale for itself (`m16_scale.h`); a test checks
   that file against the app's, value by value.
 - **Finds the ECU again** after a loss (cranking on a weak battery, kill switch) without being asked.
@@ -112,7 +115,7 @@ jumper or a pair of eyes.
 
 The first load goes in through J5. From firmware 0.4 on, the rest can go over the box's own wifi:
 
-1. Build it with `pio run`. The file is `box/firmware/.pio/build/box/firmware.bin`. Have it on the
+1. Build it with `pio run`. The file is `firmware/.pio/build/box/firmware.bin`. Have it on the
    phone or computer before joining the box's wifi, which has no internet.
 2. Join the box's wifi, open `http://192.168.4.1/update`, choose the file, tap Update. Engine off.
 3. Leave the power on until the page says it is done: a restart, then about 15 seconds.
@@ -136,23 +139,30 @@ is lost. Press it after the board has started, not while it is powering up.
 
 ## Building and testing
 
-No hardware needed for any of these.
+Get the app's source too, which the tests run against:
 
-    # the engine and both ends of the link against the repo's simulated ECU (needs a C++ compiler;
-    # skipped without one)
-    ./gradlew :core:test
+    git clone --recurse-submodules https://github.com/jad3675/IAW-16M-Box
+    # or, in a clone made without it:
+    git submodule update --init
 
-    # the engine alone, in simulated time, no JVM
-    cd box/firmware
-    c++ -std=c++17 -O2 -I lib/m16box host/host_main.cpp lib/m16box/m16_box.cpp -o m16box-host
-    ./m16box-host --selftest
+Then every test that needs no hardware:
 
-    # the wifi page
-    node box/firmware/web/page.test.js
+    python run_tests.py           # about three minutes: the engine tests run in real time
+    python run_tests.py --quick   # without the app's side
+
+| Test | Needs |
+|---|---|
+| The engine alone, in simulated time (`m16box-host --selftest`) | a C++ compiler |
+| The wifi pages, and that their logs match the app's and open in its viewer | Node |
+| The Windows tool | Python, `pip install -r tool/requirements.txt` |
+| The engine and both ends of the Bluetooth link, against the app's simulated ECU | a C++ compiler and a JDK |
+
+The last one lives in the app's repo, beside the app's half of the link, and looks for the
+firmware here. When a change touches both ends, change both, then move `app/` to the new commit.
 
 For the ESP32, with [PlatformIO](https://platformio.org):
 
-    cd box/firmware
+    cd firmware
     pio run                 # build
     pio run -t upload       # flash over USB
     pio device monitor      # what the box is doing, in words
@@ -170,7 +180,9 @@ the project selects.
 | `firmware/web/` | The wifi pages (readings, setup, update), embedded in the firmware as they stand. |
 | `firmware/host/host_main.cpp` | The engine built for a desk, for the tests above. |
 | `tool/` | The flashing and bench-test program, a Python package, and `build.py` that packs it into an exe. |
-| `docs/` | Hardware, link, wiring diagram, enclosure. `tools/make_box_wiring.py` redraws the diagram. |
+| `docs/` | Hardware, link, wiring diagram, enclosure. `docs/make_wiring.py` redraws the diagram. |
+| `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. Only the tests use it. |
+| `run_tests.py` | Every test that needs no hardware. |
 | `pcb/` | KiCad 9 schematic and board, Gerbers, JLCPCB order files, parts list, and the scripts that build them. |
 
 ## Not yet known
@@ -193,3 +205,8 @@ Only hardware can answer these. The first five are in the table at the end of
 - Mixture lag. A lambda reading describes fuel injected some tenths of a second earlier, further
   back at low speed. The log does not shift it; the per-cell lambda map is honest in steady running
   and smeared in transients.
+
+## History
+
+The box grew up inside the app's repo and moved here on 2026-12-22, commits included. Commit numbers
+quoted elsewhere from before that are the app repo's. MIT licence, as before.

@@ -1,12 +1,12 @@
 // Shared constants for the daughter box: ECU request codes, the bytes the box may put on the
 // diagnostic line, and the frames it exchanges with a phone. The link is described in
-// box/docs/link.md; the Kotlin side of it is core/src/main/kotlin/m16/core/BoxLink.kt.
+// docs/link.md; the Kotlin side of it is in the app, core/src/main/kotlin/m16/core/BoxLink.kt.
 #pragma once
 #include <stdint.h>
 
 namespace m16 {
 
-// ---- ECU request codes (see core/.../Model.kt, which stays the authority on what they mean)
+// ---- ECU request codes (see the app's core/.../Model.kt, which stays the authority on what they mean)
 namespace var {
 constexpr uint8_t REV_MSB = 0x01, REV_LSB = 0x02, INJ_MSB = 0x03, INJ_LSB = 0x04;
 constexpr uint8_t ADVANCE = 0x05, BARO = 0x06, AIR_TEMP = 0x07, WATER_TEMP = 0x08;

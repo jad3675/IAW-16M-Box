@@ -1,0 +1,11 @@
+# firmware builds
+.pio/
+m16box-host
+m16box-host.exe
+__pycache__/
+
+# never commit keys, chip images or ride logs (they hold GPS)
+keystore/
+*.jks
+*.keystore
+keystore.properties

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws box/docs/wiring.svg, the daughter box's wiring diagram. Run from the repo root."""
+"""Draws docs/wiring.svg, the daughter box's wiring diagram. Run from the repo root."""
 
 W, H = 1100, 1060
 out = []
@@ -262,5 +262,5 @@ text(30, 1038, "Red: supply. Blue: signal. 3-pin plug, as measured on one Fiat a
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
        f'font-family="Helvetica, Arial, sans-serif">\n' + "\n".join(out) + "\n</svg>\n")
-open("box/docs/wiring.svg", "w", encoding="utf-8").write(svg)
-print("wrote box/docs/wiring.svg")
+open("docs/wiring.svg", "w", encoding="utf-8").write(svg)
+print("wrote docs/wiring.svg")

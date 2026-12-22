@@ -6,7 +6,7 @@
 //   m16box-host [--boot=warm] [--analog] [--tell] [--not-set-up]
 //                                   runs the engine in real time with its serial port and its
 //                                   Bluetooth link carried over stdin/stdout, so that the Kotlin
-//                                   tests can put the repo's simulated ECU on the other end.
+//                                   tests can put the app's simulated ECU on the other end.
 //
 // Build: c++ -std=c++17 -O2 -I lib/m16box host/host_main.cpp lib/m16box/m16_box.cpp -o m16box-host
 #include <chrono>

@@ -1,4 +1,4 @@
-// Run with: node box/firmware/web/page.test.js
+// Run with: node firmware/web/page.test.js, or run_tests.py for everything
 // The wifi page's own arithmetic, and that a log saved from it reads in the log viewer.
 const assert = require('assert');
 const fs = require('fs');
@@ -9,7 +9,10 @@ const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</scri
 const module_ = { exports: {} };
 new Function('module', script)(module_);          // no document here, so only the testable part runs
 const Box = module_.exports;
-const L = require('../../../docs/log.js');
+// The app, for its log format and viewer: the submodule, or M16_APP.
+const APP = path.resolve(process.env.M16_APP || path.join(__dirname, '../../app'));
+if (!fs.existsSync(path.join(APP, 'docs/log.js'))) { console.error('The app is not at ' + APP + '. Run: git submodule update --init'); process.exit(1); }
+const L = require(path.join(APP, 'docs/log.js'));
 
 // The line the firmware's self-test checks, character for character (host_main.cpp).
 const line = '12.345,1000,100,16.9,2.300,16.0,80,23,760,13.87,06,1.024,,2.500,';
@@ -27,7 +30,7 @@ const columns = /"(time_s,[a-z0-9_,]+)"/.exec(header)[1].split(',');
 assert.deepStrictEqual(columns, Box.IN);
 
 // The saved log has the app's header, read from the app's own source.
-const kt = fs.readFileSync(path.join(__dirname, '../../../core/src/main/kotlin/m16/core/Logging.kt'), 'utf8');
+const kt = fs.readFileSync(path.join(APP, 'core/src/main/kotlin/m16/core/Logging.kt'), 'utf8');
 const m = /const val HEADER = "([^"]+)" \+\s*"([^"]+)" \+\s*"([^"]+)"/.exec(kt);
 assert(m, 'could not find the app\'s log header');
 assert.strictEqual(Box.OUT.join(','), m[1] + m[2] + m[3]);
