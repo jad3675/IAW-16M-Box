@@ -56,7 +56,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 namespace {
 
 #define FW_MAJOR_ 0
-#define FW_MINOR_ 7
+#define FW_MINOR_ 8
 #define TEXT_(x) #x
 #define TEXT(x) TEXT_(x)
 constexpr uint8_t FW_MAJOR = FW_MAJOR_, FW_MINOR = FW_MINOR_;
