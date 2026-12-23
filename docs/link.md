@@ -1,4 +1,4 @@
-# Daughter box: the Bluetooth link
+# Daughter box: the link
 
 Version 1. The box's end is `firmware/lib/m16box/m16_proto.h`; the phone's end is
 [`core/src/main/kotlin/m16/core/BoxLink.kt`](https://github.com/jad3675/IAW-16M-Diag/blob/main/core/src/main/kotlin/m16/core/BoxLink.kt) in the app. The tests run one against the other.
@@ -21,6 +21,20 @@ Version 1. The box's end is `firmware/lib/m16box/m16_proto.h`; the phone's end i
   the BOOT button for five seconds forgets all paired phones and the code.
 - The box asks for a 15 to 30 ms connection interval. The phone decides. On Android,
   `requestConnectionPriority(CONNECTION_PRIORITY_HIGH)` gets the short end.
+
+## Wifi
+
+The same frames, for the box's own page and anything else on its network. The wifi password is `16m-`
+and the owner's code, so whoever has joined could have paired.
+
+| | |
+|---|---|
+| `GET /link` | Server-sent events. Each is one or more frames as hex, separated by commas. |
+| `POST /command` | One command frame as hex in the body, with the header `X-16M: 1`, which a page from elsewhere cannot send. 204 when it has been passed on; the answer comes as a frame. |
+| `GET /events` | The readings as lines of text, the first columns of the app's log, for anything that wants them simply. |
+
+Up to three can listen at once, over either. Phones on Bluetooth and wifi hear each other's answers,
+so take only VARS that carry your own tag: the app counts from 1, the page from 128.
 
 ## Box to phone
 

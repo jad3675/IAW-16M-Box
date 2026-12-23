@@ -27,18 +27,27 @@
 #include "esp_timer.h"
 
 #include "m16_aim.h"
+#include "m16_web.h"
 #include "m16_bench.h"
 #include "m16_box.h"
 #include "m16_setup.h"
 #include "m16_text.h"
 #include "m16_update.h"
 
-extern const char pageStart[] asm("_binary_web_index_html_start");
-extern const char pageEnd[] asm("_binary_web_index_html_end");
-extern const char setupStart[] asm("_binary_web_setup_html_start");
-extern const char setupEnd[] asm("_binary_web_setup_html_end");
-extern const char updateStart[] asm("_binary_web_update_html_start");
-extern const char updateEnd[] asm("_binary_web_update_html_end");
+extern const uint8_t indexStart[] asm("_binary_web_built_index_html_gz_start");
+extern const uint8_t indexEnd[] asm("_binary_web_built_index_html_gz_end");
+extern const uint8_t setupPageStart[] asm("_binary_web_built_setup_html_gz_start");
+extern const uint8_t setupPageEnd[] asm("_binary_web_built_setup_html_gz_end");
+extern const uint8_t updatePageStart[] asm("_binary_web_built_update_html_gz_start");
+extern const uint8_t updatePageEnd[] asm("_binary_web_built_update_html_gz_end");
+extern const uint8_t m16JsStart[] asm("_binary_web_built_m16_js_gz_start");
+extern const uint8_t m16JsEnd[] asm("_binary_web_built_m16_js_gz_end");
+extern const uint8_t appJsStart[] asm("_binary_web_built_app_js_gz_start");
+extern const uint8_t appJsEnd[] asm("_binary_web_built_app_js_gz_end");
+extern const uint8_t chipJsStart[] asm("_binary_web_built_chip_js_gz_start");
+extern const uint8_t chipJsEnd[] asm("_binary_web_built_chip_js_gz_end");
+extern const uint8_t viewerStart[] asm("_binary_web_built_viewer_html_gz_start");
+extern const uint8_t viewerEnd[] asm("_binary_web_built_viewer_html_gz_end");
 
 // Arduino would otherwise call a new image good the moment it starts. Ours has to bring its wifi
 // page up and stay up first (webTask), or the bootloader goes back to the old one.
@@ -47,7 +56,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 namespace {
 
 #define FW_MAJOR_ 0
-#define FW_MINOR_ 6
+#define FW_MINOR_ 7
 #define TEXT_(x) #x
 #define TEXT(x) TEXT_(x)
 constexpr uint8_t FW_MAJOR = FW_MAJOR_, FW_MINOR = FW_MINOR_;
@@ -76,10 +85,11 @@ struct Frame {
     uint8_t data[m16::frame::MAX_LEN];
 };
 
-QueueHandle_t toPhone, fromPhone, toPage;
+QueueHandle_t toPhone, fromPhone, toPage, toWeb;
 volatile uint8_t droppedFrames = 0;
 volatile bool phoneConnected = false;
-volatile bool pageWatched = false;
+volatile bool pageWatched = false;   // somebody is reading /events
+volatile bool linkWatched = false;   // somebody has the page open, on /link
 volatile bool wifiOn = false;
 volatile bool updating = false;   // taking in new firmware: no commands to the ECU meanwhile
 volatile bool onTrial = false;    // new firmware that has not proved itself yet
@@ -237,6 +247,7 @@ struct PhoneLink : m16::Link {
         f.len = len;
         memcpy(f.data, frame, len);
         if (xQueueSend(toPhone, &f, 0) != pdTRUE && droppedFrames < 255) droppedFrames = droppedFrames + 1;
+        if (linkWatched) xQueueSend(toWeb, &f, 0);                   // full: the page misses a frame
     }
     uint8_t poll(uint8_t* frame, uint8_t cap) override {
         Frame f;
@@ -402,11 +413,32 @@ void aimTask(void*) {
 
 // ----------------------------------------------------------- the wifi page
 
-void sendHtml(WiFiClient& c, const char* start, const char* end) {
-    size_t len = size_t(end - start);
-    while (len > 0 && start[len - 1] == 0) len--;           // the embedding adds a terminator
-    c.printf("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %u\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n", unsigned(len));
-    c.write(reinterpret_cast<const uint8_t*>(start), len);
+/** The pages are stored compressed, and every browser takes them that way. */
+void sendPage(WiFiClient& c, const char* type, const uint8_t* start, const uint8_t* end) {
+    c.printf("HTTP/1.1 200 OK\r\nContent-Type: %s; charset=utf-8\r\nContent-Encoding: gzip\r\nContent-Length: %u\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
+             type, unsigned(end - start));
+    c.write(start, size_t(end - start));
+}
+
+void sendHome(WiFiClient& c) {
+    c.print("HTTP/1.1 302 Found\r\nLocation: /\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+}
+
+/**
+ * Reads the rest of a request's headers. Not only for what they say: closing a connection with
+ * some of the request still unread resets it, and the browser can lose the page it was just sent.
+ */
+m16::web::Head readHead(WiFiClient& c) {
+    m16::web::Head head;
+    char text[128];
+    for (int lines = 0; lines < 80; lines++) {
+        size_t n = c.readBytesUntil('\n', text, sizeof text - 1);     // a longer line comes in pieces, which match nothing
+        while (n > 0 && text[n - 1] == '\r') n--;
+        text[n] = 0;
+        if (n == 0) break;
+        head.line(text);
+    }
+    return head;
 }
 
 void sendText(WiFiClient& c, const char* status, const String& body) {
@@ -419,8 +451,8 @@ const char* PAGE_HEAD = "<!doctype html><meta name=viewport content='width=devic
 
 /** "GET /setup?code=482915&name=My%20916 HTTP/1.1": the owner's choice from the setup page. */
 void handleSetup(WiFiClient& c, const String& request) {
-    if (configured) {
-        sendText(c, "403 Forbidden", String(PAGE_HEAD) + "This box is already set up. To start again, hold its BOOT button for five seconds.");
+    if (configured) {              // the saved page, loaded again after the restart it asked for
+        sendHome(c);
         return;
     }
     int q = request.indexOf('?'), end = request.indexOf(' ', q);
@@ -438,7 +470,7 @@ void handleSetup(WiFiClient& c, const String& request) {
     prefs.end();
     String shown = name[0] ? String(name) : String(boxName);
     sendText(c, "200 OK", String(PAGE_HEAD) + "<h2>Saved</h2>The box is restarting. Join the network <b>" + shown + "</b> with the password <b>16m-" +
-                              code + "</b>, then open this address again.<p>In the 16M Diag app, tap Box and give <b>" + code + "</b> when it asks for the passkey.");
+                              code + "</b>, then open <a href='http://192.168.4.1/' style='color:#8ab4f8'>http://192.168.4.1</a>.<p>In the 16M Diag app, tap Box and give <b>" + code + "</b> when it asks for the passkey.");
     c.flush();
     c.stop();
     Serial.println("Set up by its owner. Restarting.");
@@ -527,20 +559,41 @@ void handleUpdate(WiFiClient& c) {
     ESP.restart();
 }
 
+/** POST /command, one frame of docs/link.md as hex. Whoever is here has the wifi password, which is the code a phone pairs with. */
+void handleCommand(WiFiClient& c) {
+    m16::web::Head head = readHead(c);
+    char text[2 * m16::frame::MAX_LEN];
+    Frame f;
+    size_t n = head.length <= sizeof text ? c.readBytes(text, head.length) : 0;
+    f.len = m16::web::unhex(text, n, f.data, m16::frame::MAX_LEN);
+    if (!head.asked) sendPlain(c, "403 Forbidden", "Use the box's page.");
+    else if (f.len == 0) sendPlain(c, "400 Bad Request", "Not a command.");
+    else if (xQueueSend(fromPhone, &f, pdMS_TO_TICKS(100)) != pdTRUE) sendPlain(c, "503 Service Unavailable", "Busy.");
+    else c.print("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+}
+
+/** Somebody with the page open. */
+struct Watcher {
+    WiFiClient c;
+    bool link = false;          // frames for the page, or lines of text from /events
+};
+
 void webTask(void*) {
     WiFiServer server(80);
-    WiFiClient watchers[2];
+    Watcher watchers[3];
+    int oldest = 0;
     bool listening = false;
     uint32_t lastStatus = 0;
     for (;;) {
         if (!wifiOn) {
             if (listening) {
-                for (WiFiClient& w : watchers) w.stop();
+                for (Watcher& w : watchers) w.c.stop();
                 server.end();
                 WiFi.softAPdisconnect(true);
                 WiFi.mode(WIFI_OFF);
                 listening = false;
                 pageWatched = false;
+                linkWatched = false;
                 Serial.println("Wifi page off");
             }
             vTaskDelay(pdMS_TO_TICKS(200));
@@ -568,48 +621,79 @@ void webTask(void*) {
         if (c) {
             c.setTimeout(500);                               // milliseconds
             String request = c.readStringUntil('\n');
-            if (request.startsWith("GET /events")) {
+            if (request.length() == 0) {                     // browsers open spare connections and say nothing on them
+                c.stop();
+                continue;
+            }
+            bool link = request.startsWith("GET /link ");
+            if (link || request.startsWith("GET /events ")) {
+                readHead(c);
                 c.print("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\nretry: 2000\n\n");
-                int slot = watchers[0].connected() ? 1 : 0;
-                watchers[slot].stop();                       // a third viewer takes the second one's place
-                watchers[slot] = c;
+                int slot = -1;
+                for (int i = 0; i < 3 && slot < 0; i++) if (!watchers[i].c.connected()) slot = i;
+                if (slot < 0) { slot = oldest; oldest = (oldest + 1) % 3; }      // a fourth viewer takes another's place
+                watchers[slot].c.stop();
+                watchers[slot].c = c;
+                watchers[slot].link = link;
                 lastStatus = 0;
-            } else if (request.startsWith("GET /setup?")) {
-                handleSetup(c, request);
-                c.stop();
-            } else if (request.startsWith("GET /version")) {
-                sendPlain(c, "200 OK", versionLine());
-                c.stop();
-            } else if (request.startsWith("GET /update ") && configured) {
-                sendHtml(c, updateStart, updateEnd);
-                c.stop();
             } else if (request.startsWith("POST /update ")) {
                 handleUpdate(c);
                 c.stop();
-            } else if (request.startsWith("GET / ")) {
-                if (configured) sendHtml(c, pageStart, pageEnd); else sendHtml(c, setupStart, setupEnd);
+            } else if (request.startsWith("POST /command ")) {
+                handleCommand(c);
+                c.stop();
+            } else if (request.startsWith("GET ")) {
+                readHead(c);
+                if (request.startsWith("GET /setup?")) handleSetup(c, request);
+                else if (request.startsWith("GET /version")) sendPlain(c, "200 OK", versionLine());
+                else if (request.startsWith("GET / ")) {
+                    if (configured) sendPage(c, "text/html", indexStart, indexEnd); else sendPage(c, "text/html", setupPageStart, setupPageEnd);
+                } else if (!configured) sendHome(c);
+                else if (request.startsWith("GET /m16.js")) sendPage(c, "text/javascript", m16JsStart, m16JsEnd);
+                else if (request.startsWith("GET /app.js")) sendPage(c, "text/javascript", appJsStart, appJsEnd);
+                else if (request.startsWith("GET /chip.js")) sendPage(c, "text/javascript", chipJsStart, chipJsEnd);
+                else if (request.startsWith("GET /viewer")) sendPage(c, "text/html", viewerStart, viewerEnd);
+                else if (request.startsWith("GET /update ")) sendPage(c, "text/html", updatePageStart, updatePageEnd);
+                else if (request.startsWith("GET /favicon")) sendPlain(c, "404 Not Found", "");
+                else sendHome(c);                            // anything mistyped or half remembered ends up at the page
                 c.stop();
             } else {
-                c.print("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                readHead(c);
+                sendPlain(c, "404 Not Found", "");
                 c.stop();
             }
         }
 
-        bool watched = false;
-        for (WiFiClient& w : watchers) watched = watched || w.connected();
-        pageWatched = watched;
+        bool text = false, link = false;
+        for (Watcher& w : watchers) if (w.c.connected()) (w.link ? link : text) = true;
+        pageWatched = text;
+        linkWatched = link;
 
+        // the page: whatever frames have come, in one event
+        static char event[24 * (2 * m16::frame::MAX_LEN + 1) + 16] = "data: ";
+        Frame f;
+        size_t n = 6;
+        for (int i = 0; i < 24 && xQueueReceive(toWeb, &f, 0) == pdTRUE; i++) {
+            if (n > 6) event[n++] = ',';
+            n += m16::web::hex(f.data, f.len, event + n);
+        }
+        if (n > 6) {
+            event[n++] = '\n'; event[n++] = '\n';
+            for (Watcher& w : watchers) if (w.link && w.c.connected()) w.c.write(reinterpret_cast<const uint8_t*>(event), n);
+        }
+
+        // /events: the readings as lines of text, for anything that wants them simply
         m16::Snapshot s;
         char line[200] = "data: ";
         while (xQueueReceive(toPage, &s, 0) == pdTRUE) {
             size_t n = m16::text::line(s, line + 6, sizeof line - 8);
             if (n == 0) continue;
             line[6 + n] = '\n'; line[7 + n] = '\n';
-            for (WiFiClient& w : watchers) if (w.connected()) w.write(reinterpret_cast<const uint8_t*>(line), n + 8);
+            for (Watcher& w : watchers) if (!w.link && w.c.connected()) w.c.write(reinterpret_cast<const uint8_t*>(line), n + 8);
         }
-        if (watched && millis() - lastStatus >= 1000) {
+        if (text && millis() - lastStatus >= 1000) {
             lastStatus = millis();
-            for (WiFiClient& w : watchers) if (w.connected()) w.printf("event: status\ndata: %s\n\n", stateWords(shownState));
+            for (Watcher& w : watchers) if (!w.link && w.c.connected()) w.c.printf("event: status\ndata: %s\n\n", stateWords(shownState));
         }
         vTaskDelay(pdMS_TO_TICKS(5));
     }
@@ -770,6 +854,7 @@ void setup() {
     toPhone = xQueueCreate(128, sizeof(Frame));
     fromPhone = xQueueCreate(8, sizeof(Frame));
     toPage = xQueueCreate(32, sizeof(m16::Snapshot));
+    toWeb = xQueueCreate(96, sizeof(Frame));
     xTaskCreatePinnedToCore(ecuTask, "ecu", 4096, nullptr, 10, nullptr, 1);
 
     pinMode(PIN_LED, OUTPUT);

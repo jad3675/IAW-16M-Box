@@ -25,6 +25,7 @@
 
 #include "m16_aim.h"
 #include "m16_bench.h"
+#include "m16_web.h"
 #include "m16_box.h"
 #include "m16_setup.h"
 #include "m16_update.h"
@@ -363,6 +364,15 @@ int selftest() {
                              "code=482915&name=a%2", "code=482915&name=a%zz", "xcode=482915"};
         for (const char* q : bad) CHECK(!setup::parse(q, code, name), "setup accepted \"%s\"", q);
         CHECK(setup::validCode("135790") && setup::validCode("000001") && !setup::validCode("012345") && !setup::validCode("987654"), "codes");
+        uint8_t out[20];
+        CHECK(web::unhex("1280", 4, out, 20) == 2 && out[0] == 0x12 && out[1] == 0x80 && web::unhex("aF", 2, out, 20) == 1 && out[0] == 0xAF, "hex command");
+        CHECK(!web::unhex("", 0, out, 20) && !web::unhex("1", 1, out, 20) && !web::unhex("1g", 2, out, 20) && !web::unhex("0000", 4, out, 1), "bad hex accepted");
+        web::Head h;
+        h.line("Content-Length: 12"); h.line("x-16m: 1");
+        CHECK(h.length == 12 && h.asked, "request headers");
+        web::Head h2;
+        h2.line("Content-Length: 12x"); h2.line("X-16M: 10"); h2.line("X-16M-Update: 1");
+        CHECK(h2.length == 0 && !h2.asked, "bad request headers");
         CHECK(strlen(setup::DEFAULT_WIFI_PASSWORD) >= 8, "the default wifi password is too short for WPA2");
     }
     // 3b. the bench test's exercise of the line

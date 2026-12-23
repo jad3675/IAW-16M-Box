@@ -245,6 +245,11 @@ The board arrives assembled with no firmware. Nothing on the bike until steps 1 
    near TP6 (the 510 Ω pull-ups). `LINE FAULT` here means the box cannot hear its own bytes.
 4. **The bike.** Bike plug position 1 (L, blue) to J2's L, position 2 (ground) to J2's GND, position
    3 (K, white) to J8's K. Switched 12 V, fused at the tap, to J1. Key on with the log running.
+   Leave J1's ground empty: the box is grounded through the plug, beside K and L, and a second
+   ground to the battery makes the board a side path for starter current if the bike's main ground
+   is poor. Connect that ground first and take it off last.
+   Go by position, not colour: the bought 3-wire lead used on the first bike has black on position
+   1 (L), **red on 2 (ground)** and blue on 3 (K). Check yours with a meter.
 5. Wideband and AiM afterwards, one at a time.
 
 ## What the first run on the bike should answer
@@ -253,7 +258,7 @@ The board arrives assembled with no firmware. Nothing on the bike until steps 1 
 |---|---|
 | Does the box boot in time to catch the announcement? | The log line `announcement 55 B0 80 80 80 85`. If it is absent the box still connects; it only means the box woke late. |
 | Does it keep step with the ECU? | The `timing:` line every thousand requests. Mean should be 4096 µs, one tick. About 8200 means every request is missing a tick. |
-| Does it connect at all? | It reaches `polling`. |
+| Does it connect at all? | **Yes**, on a 916, 2026-12-23, L and K both wired: live readings with the engine running. |
 | Is L really needed? | Lift the L wire from position 1 (or cut JP4 on the board) and see whether it still reaches `polling`. Expected: it does not. |
 | Does it survive cranking? | `ECU found n time(s)` going up means the ECU dropped and was found again; the uptime in brackets going back to zero means the box itself reset. |
 | Does Bluetooth hold from where the box sits, engine running? | `frames dropped` in the timing line, and the app's log, which reports frames lost on the way. |

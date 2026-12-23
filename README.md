@@ -9,12 +9,10 @@ phone is no longer in the timing path and nothing hangs off its USB port. It can
 two wideband controllers beside the ECU's values, serve a web page to a phone with no app, and
 feed an AiM logger.
 
-**Status: designed, written and tested on a desk. Works on the bench, not yet on a bike.** Two
-rev B boards, fully assembled by JLCPCB, arrived on 2026-12-22. The first one passed its bench test on
-2026-12-23: supplies, K and L drivers, both wideband inputs, AiM level, wifi, Bluetooth advertising, LED and
-button. Its wideband ADC missed one look, which firmware 0.6 is meant to cure. No ECU has been
-connected yet. The protocol engine and both ends of the Bluetooth link pass their tests against the
-simulated ECU, and the ESP32 build compiles. The app's Bluetooth code has never talked to a box.
+**Status: it runs on a bike.** The first rev B board passed its bench test on 2026-12-23 and was on the
+owner's 916 the same afternoon: it found the ECU, and its wifi page showed live readings with the
+engine running, as the water went from 21 to 33 °C. That is one bike, in a garage. It has not been
+ridden with, and the list of what is still unknown is [below](#not-yet-known).
 
 ## Where it stands
 
@@ -22,15 +20,15 @@ simulated ECU, and the ESP32 build compiles. The app's Bluetooth code has never 
 |---|---|
 | Wiring diagram and parts list | [docs/hardware.md](docs/hardware.md) |
 | Bluetooth link definition | [docs/link.md](docs/link.md) |
-| Protocol engine: announcement, handshake, polling, tests, 8E/8F refusal | Tested against `SimEcu` |
+| Protocol engine: announcement, handshake, polling, tests, 8E/8F refusal | Tested against `SimEcu`. Connects to and reads a real 916; tests and fault clearing not yet tried on one |
 | Wideband: two differential inputs, calibration held in the box | Engine and link tested; all four inputs read right on the first board |
 | AiM output, `PROT_UART` | Packets tested against AiM's document; rests at -5 V on the first board; never on a logger |
-| Wifi page and first-run setup | Page logic and the setup rules tested, and a log saved from the page opens in the viewer; never served from a board |
+| Wifi page and first-run setup | Setup and live readings worked on the bike with firmware 0.5 or 0.6. The full page of 0.7 is tested in a browser against the engine and a pretend ECU, not yet on a board |
 | App: Box button, session through the box, lambda on the Live tab, in logs and by map cell | Tested through the real firmware built for the desktop; the Bluetooth layer itself has never run |
 | Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md) |
 | K and L lines | Researched: the 1.6M listens on L and answers on K, and diagnostic tools need both connected. The board drives both. [docs/hardware.md](docs/hardware.md#the-l-wire) |
 | Case | Planned, not drawn: printed ABS or ASA, see [docs/enclosure.md](docs/enclosure.md) |
-| A box on a bench, then on the bike | Bench test passed, bike next. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
+| A box on a bench, then on the bike | Both done once. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
 
 ## What the firmware does
 
@@ -93,11 +91,25 @@ into the log as `lambda_1` and `lambda_2` with the raw volts beside them, and fi
 measured lambda by fuel-map cell. A voltage outside the controller's calibrated span is logged as
 volts with no lambda, since controllers park their output there to say "not ready".
 
-**The wifi page.** At the same address once the box is set up. Live readings, and a Record button
-whose log saves in the app's format. It cannot offer GPS speed or a track: Safari and Chrome give
-position and motion sensors only to pages loaded over HTTPS. Reading only; tests and fault
-clearing stay in the app. A short press of the board's BOOT button turns the wifi off or on, and
-the box remembers.
+**The wifi page.** At `http://192.168.4.1` once the box is set up; any other address there leads to
+it. From firmware 0.7 it does most of what the app does, on any phone or computer:
+
+| | On the page |
+|---|---|
+| Live | Every reading the app shows, with a trace behind each, a large graph on a tap, and Hold |
+| Record | Logs in the app's format, kept in the browser until saved or deleted; time, fuel, spark and lambda by map cell; your chip image |
+| Log viewer | The app's own, stored in the box, so it opens with no internet: traces, the 3D map, a chip against a log. No road map |
+| Faults | Present and stored, and clearing them |
+| Tests | The actuator tests, throttle setup with the sweep, wideband choice, and the mixture screw and coils from a chip that reports them |
+| Settings | Which ECU (Ducati 1.6M, MV Agusta, Ducati 1.5M) and map grid |
+
+What it cannot do: road speed, position, lean and the phone's own barometer, because browsers give
+those only to pages loaded over HTTPS; recording with the screen off; and comparing two logs. It
+speaks the same frames as the app, so the same rules hold: nothing is sent with the engine turning,
+8Eh and 8Fh never, and tests are locked if the ECU's part number is another kind's than the one
+chosen. Anyone with the wifi password can run a test, as anyone with the code can from the app.
+
+A short press of the board's BOOT button turns the wifi off or on, and the box remembers.
 
 **AiM.** In Race Studio set the ECU to manufacturer `AIM`, model `PROT_UART`. The box sends engine
 speed, throttle angle and lambda ten times a second, battery five times, water and air
@@ -177,22 +189,24 @@ the project selects.
 |---|---|
 | `firmware/lib/m16box/` | Plain C++, no ESP32 in it. `m16_box.cpp` is the protocol engine, a port of `Ecu16M.kt` and `LivePoller`. `m16_guard.h` is the line guard, `m16_proto.h` the link, `m16_scale.h` the scaling, `m16_aim.h` the AiM stream, `m16_text.h` the page's line format. |
 | `firmware/src/main.cpp` | ESP32 glue: UART2 to the line driver, the ADC, Bluetooth, wifi, the AiM UART, LED and button. |
-| `firmware/web/` | The wifi pages (readings, setup, update), embedded in the firmware as they stand. |
+| `firmware/web/` | The wifi pages. `m16.js` is the page's half of the link and the meanings, `app.js` the drawing, `pack.py` compresses them and the app's log viewer into the firmware, and `node web/sim.js` serves the page on a desk with a pretend ECU behind the real engine. |
 | `firmware/host/host_main.cpp` | The engine built for a desk, for the tests above. |
 | `tool/` | The flashing and bench-test program, a Python package, and `build.py` that packs it into an exe. |
 | `docs/` | Hardware, link, wiring diagram, enclosure. `docs/make_wiring.py` redraws the diagram. |
-| `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. Only the tests use it. |
+| `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. The tests use it, and the build takes the log viewer and chip reader from it. |
 | `run_tests.py` | Every test that needs no hardware. |
 | `pcb/` | KiCad 9 schematic and board, Gerbers, JLCPCB order files, parts list, and the scripts that build them. |
 
 ## Not yet known
 
-Only hardware can answer these. The first five are in the table at the end of
+Only hardware can answer these. What the first run did answer is in the table at the end of
 [docs/hardware.md](docs/hardware.md).
 
 - Whether the box boots in time to hear the announcement, keeps step with the ECU's tick on a real
-  UART, connects at all, and survives cranking. Whether K alone would do is a separate question:
-  the box drives L as well, and every source found says L is required.
+  UART, and survives cranking. It connects; the log that would show the rest was not kept. Whether
+  K alone would do is a separate question: the box drives L as well, and every source found says L
+  is required.
+- Whether tests and clearing faults work on a real ECU through the box.
 - Whether Bluetooth holds from where the box sits with the engine running, and whether wifi and
   Bluetooth share the one radio well enough to run both at once.
 - Whether an update over wifi goes through on a real board. The upload rules pass their tests, and

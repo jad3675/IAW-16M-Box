@@ -9,3 +9,6 @@ keystore/
 *.jks
 *.keystore
 keystore.properties
+
+# wifi pages as packed into the firmware
+firmware/web/built/
