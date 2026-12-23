@@ -1,22 +1,30 @@
 """One board's results as a text file worth keeping."""
 from datetime import datetime
 
-from .checks import FAIL, SKIP
+from .checks import CHECKS, FAIL, NOT_RUN, SKIP, Result
+
+
+def complete(results):
+    """The results in the usual order, with what was not run put in as that."""
+    by_title = {r.title: r for r in results}
+    usual = [by_title.pop(c.title, None) or Result(c.title, NOT_RUN, at="") for c in CHECKS]
+    return usual + list(by_title.values())
 
 
 def verdict(results):
     failed = sum(r.outcome == FAIL for r in results)
-    skipped = sum(r.outcome == SKIP for r in results)
+    skipped = sum(r.outcome in (SKIP, NOT_RUN) for r in results)
     if failed:
-        return "%d failed" % failed
-    return "all passed" if not skipped else "nothing failed, %d skipped" % skipped
+        return "%d failed" % failed + (", %d not done" % skipped if skipped else "")
+    return "all passed" if not skipped else "nothing failed, %d not done" % skipped
 
 
 def text(results, info, tool_version):
+    results = complete(results)
     head = ["16M Box bench test", datetime.now().strftime("%Y-%m-%d %H:%M"),
             "MAC %s, firmware %s, tool %s" % (info.get("mac", "?"), info.get("version", "?"), tool_version), ""]
     width = max([len(r.title) for r in results] or [0])
-    rows = ["%-*s  %-7s  %s" % (width, r.title, r.outcome, r.detail) for r in results]
+    rows = ["%-*s  %-7s  %-16s  %s" % (width, r.title, r.outcome, r.at, r.detail) for r in results]
     return "\n".join(head + [r.rstrip() for r in rows] + ["", "Result: " + verdict(results), ""])
 
 

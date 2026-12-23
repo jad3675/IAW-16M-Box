@@ -9,12 +9,12 @@ phone is no longer in the timing path and nothing hangs off its USB port. It can
 two wideband controllers beside the ECU's values, serve a web page to a phone with no app, and
 feed an AiM logger.
 
-**Status: designed, written and tested on a desk. Boards here, not yet proven.** Two
-rev B boards, fully assembled by JLCPCB, arrived on 2026-12-22. Nothing here has been shown to work
-on real hardware yet. The protocol engine and both ends of the Bluetooth link pass their tests against the
-simulated ECU, and the ESP32 build compiles. The wiring has been checked against data sheets and
-nothing else. The parts of the firmware that touch hardware (UART, ADC, radio) and the app's
-Bluetooth code have never run.
+**Status: designed, written and tested on a desk. Works on the bench, not yet on a bike.** Two
+rev B boards, fully assembled by JLCPCB, arrived on 2026-12-22. The first one passed its bench test on
+2026-12-23: supplies, K and L drivers, both wideband inputs, AiM level, wifi, Bluetooth advertising, LED and
+button. Its wideband ADC missed one look, which firmware 0.6 is meant to cure. No ECU has been
+connected yet. The protocol engine and both ends of the Bluetooth link pass their tests against the
+simulated ECU, and the ESP32 build compiles. The app's Bluetooth code has never talked to a box.
 
 ## Where it stands
 
@@ -23,14 +23,14 @@ Bluetooth code have never run.
 | Wiring diagram and parts list | [docs/hardware.md](docs/hardware.md) |
 | Bluetooth link definition | [docs/link.md](docs/link.md) |
 | Protocol engine: announcement, handshake, polling, tests, 8E/8F refusal | Tested against `SimEcu` |
-| Wideband: two differential inputs, calibration held in the box | Engine and link tested; the ADC driver has never run |
-| AiM output, `PROT_UART` | Packets tested against AiM's document; never on a logger |
+| Wideband: two differential inputs, calibration held in the box | Engine and link tested; all four inputs read right on the first board |
+| AiM output, `PROT_UART` | Packets tested against AiM's document; rests at -5 V on the first board; never on a logger |
 | Wifi page and first-run setup | Page logic and the setup rules tested, and a log saved from the page opens in the viewer; never served from a board |
 | App: Box button, session through the box, lambda on the Live tab, in logs and by map cell | Tested through the real firmware built for the desktop; the Bluetooth layer itself has never run |
 | Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md) |
 | K and L lines | Researched: the 1.6M listens on L and answers on K, and diagnostic tools need both connected. The board drives both. [docs/hardware.md](docs/hardware.md#the-l-wire) |
 | Case | Planned, not drawn: printed ABS or ASA, see [docs/enclosure.md](docs/enclosure.md) |
-| A box on a bench, then on the bike | Next. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
+| A box on a bench, then on the bike | Bench test passed, bike next. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
 
 ## What the firmware does
 

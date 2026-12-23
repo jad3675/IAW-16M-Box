@@ -6,7 +6,7 @@ Rev B is drawn to be **assembled complete by JLCPCB**: every part on it comes fr
 their library, and every wire lands on a screw terminal.
 
 **Arrived 2026-12-22, eight days after ordering.** 5 boards, 2 of them assembled, $176 shipped with
-duty prepaid. Not yet powered or tested. Rev A (breakout boards on headers, solder pads for
+duty prepaid. The first passed its bench test the next day. Rev A (breakout boards on headers, solder pads for
 the wires, meant for hand assembly) is in git history at commit `0476031`.
 
 ![top](fab/render-top.png)

@@ -47,7 +47,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 namespace {
 
 #define FW_MAJOR_ 0
-#define FW_MINOR_ 5
+#define FW_MINOR_ 6
 #define TEXT_(x) #x
 #define TEXT(x) TEXT_(x)
 constexpr uint8_t FW_MAJOR = FW_MAJOR_, FW_MINOR = FW_MINOR_;
@@ -139,6 +139,8 @@ struct Wideband : m16::Analog {
     static constexpr uint16_t CONFIG[2] = {0x83C3 /* AIN0 - AIN1 */, 0xB3C3 /* AIN2 - AIN3 */};
     volatile int16_t mv[2] = {0, 0};
     volatile uint32_t atMs[2] = {0, 0};
+    // since the box started, for the bench test: readings made, tries that failed, readings given up on
+    volatile uint32_t good = 0, retried = 0, lost = 0;
 
     uint8_t read(int16_t out[2]) override {
         uint32_t now = millis();
@@ -167,33 +169,42 @@ struct Wideband : m16::Analog {
         return true;
     }
 
+    /** One reading of one pair. False if the chip failed to answer, or to finish, at any point. */
+    static bool convert(int ch, int16_t& out) {
+        if (!writeConfig(CONFIG[ch])) return false;
+        vTaskDelay(pdMS_TO_TICKS(3));                            // a conversion takes 2.1 ms, 10% either way
+        uint16_t cfg = 0, raw = 0;
+        for (int tries = 0; tries < 4 && !(cfg & 0x8000); tries++) {
+            if (!readRegister(0x01, cfg)) return false;          // top bit set: finished
+            if (!(cfg & 0x8000)) vTaskDelay(1);
+        }
+        if (!(cfg & 0x8000) || !readRegister(0x00, raw)) return false;
+        // 125 uV a count at the pin, twice that at the controller: a quarter of a millivolt
+        out = int16_t(int16_t(raw) / 4);
+        return true;
+    }
+
     void run() {
-        Wire.begin(PIN_SDA, PIN_SCL, 400000);
+        // 100 kHz, not 400: the board's 10k pull-ups are slow to raise the wires, and both pairs
+        // are still read about 100 times a second, against 30 samples a second from the ECU.
+        Wire.begin(PIN_SDA, PIN_SCL, 100000);
         bool said = false;
         for (;;) {
             bool ok = true;
             for (int ch = 0; ch < 2 && ok; ch++) {
-                ok = writeConfig(CONFIG[ch]);
-                if (!ok) break;
-                vTaskDelay(pdMS_TO_TICKS(3));                    // a conversion takes 2.1 ms, 10% either way
-                uint16_t cfg = 0;
-                for (int tries = 0; tries < 4 && ok && !(cfg & 0x8000); tries++) {
-                    ok = readRegister(0x01, cfg);                // top bit set: finished
-                    if (ok && !(cfg & 0x8000)) vTaskDelay(1);
+                int16_t v = 0;
+                ok = false;
+                for (int tries = 0; tries < 5 && !ok; tries++) {  // a missed answer costs a few milliseconds, not a second
+                    ok = convert(ch, v);
+                    if (!ok) { retried = retried + 1; vTaskDelay(pdMS_TO_TICKS(2)); }
                 }
-                uint16_t raw = 0;
-                ok = ok && (cfg & 0x8000) && readRegister(0x00, raw);
-                if (ok) {
-                    // 125 uV a count at the pin, twice that at the controller: a quarter of a millivolt
-                    mv[ch] = int16_t(int16_t(raw) / 4);
-                    atMs[ch] = millis() | 1;
-                }
+                if (ok) { mv[ch] = v; atMs[ch] = millis() | 1; good = good + 1; } else lost = lost + 1;
             }
             if (ok != said) {
                 said = ok;
                 Serial.println(ok ? "Wideband ADC found" : "No wideband ADC answering: wideband columns will be empty");
             }
-            if (!ok) vTaskDelay(pdMS_TO_TICKS(1000));
+            if (!ok) vTaskDelay(pdMS_TO_TICKS(1000));            // not fitted, most likely
         }
     }
 };
@@ -698,7 +709,8 @@ void command(const char* s) {
     } else if (!strcmp(s, "@adc")) {
         int16_t mv[2];
         uint8_t valid = wideband.read(mv);
-        Serial.printf("\n@adc found=%d mv1=%d mv2=%d\n", valid == 3, mv[0], mv[1]);
+        Serial.printf("\n@adc found=%d mv1=%d mv2=%d good=%u retried=%u lost=%u\n", valid == 3, mv[0], mv[1],
+                      unsigned(wideband.good), unsigned(wideband.retried), unsigned(wideband.lost));
     } else if (!strcmp(s, "@button")) {
         Serial.printf("\n@button down=%d presses=%u\n", digitalRead(PIN_BUTTON) == LOW, presses);
     } else if (!strcmp(s, "@led on") || !strcmp(s, "@led off")) {

@@ -5,7 +5,8 @@ double-click `16M-Box-Tool.exe` for the window, or give it a command in a termin
 
     16M-Box-Tool ports
     16M-Box-Tool flash [--port COM5] [--erase] [--file firmware.bin] [--baud 115200]
-    16M-Box-Tool test  [--port COM5] [--auto] [--report results.txt]
+    16M-Box-Tool test  [--port COM5] [--auto] [--only adc,led,wb1] [--report results.txt]
+    16M-Box-Tool test  --list
     16M-Box-Tool log   [--port COM5]
 
 The exe is not signed, so Windows may say it does not know it: More info, Run anyway.
@@ -15,12 +16,23 @@ The exe is not signed, so Windows may say it does not know it: More info, Run an
 12 V into J1, no bike. A 3.3 V USB-serial adapter to J5: GND to pin 1, adapter RX to pin 2,
 adapter TX to pin 3, and its VCC left off. Pin 1 is at the antenna end.
 
+## Flashing
+
+Click Flash, then do what the panel says: hold BOOT, tap RESET, let go. It listens to what the chip
+says as it starts, so it knows whether each step worked and waits as long as it takes. If nothing
+comes, it says which wire to look at. Afterwards it has the chip restart itself, and asks for a tap
+of RESET if that did not take.
+
 ## What the test covers
+
+Tick the checks to run, or double-click one to run it alone. "Not passed yet" ticks what is left.
+The first always runs. Results stay in the table until another board answers, and Save results
+writes the latest of each with the time it was run.
 
 | Check | How | Covers |
 |---|---|---|
 | Box answers | by itself | module, flash size, firmware version |
-| Wideband ADC | by itself | U3, I2C pull-ups |
+| Wideband ADC | by itself, for five seconds | U3, I2C pull-ups. Fails if the chip drops out at all; firmware 0.6 also counts retries and lost readings since it started |
 | K driver, echo and levels | by itself | U1, R1: bytes out and back at both speeds |
 | Wifi and Bluetooth | by itself | the box's network is up, it can hear others, Bluetooth is advertising |
 | Supplies | meter | U2, D1, D2 |
@@ -35,6 +47,14 @@ Not covered: a real ECU, and J6's button and LED.
 The test uses the firmware's bench mode (0.5 and later), lines beginning with `@` on the serial
 port. It stops the ECU conversation, refuses to start while an ECU is answering, sends nothing the
 line guard would not let through, and ends by itself two minutes after the last command.
+
+While it waits for an answer the tool keeps the box in bench mode, and turns it back on if it ended.
+
+## The log
+
+Everything said both ways is timed and saved as it happens, whether or not anything goes wrong, in
+`%LOCALAPPDATA%\16M Box Tool\logs`. Find the log file opens the folder. The last 50 are kept. The
+window leaves out the repeated questions of the LED, button and wideband steps; the file has them.
 
 ## Building the exe
 

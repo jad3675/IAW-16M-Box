@@ -33,6 +33,15 @@ def pick(port=None):
                     "More than one USB-serial port: %s. Say which." % ", ".join(usb))
 
 
+def describe(port):
+    """What is known of an adapter, for the log."""
+    for p in list_ports.comports():
+        if p.device == port:
+            usb = "USB %04X:%04X, serial %s" % (p.vid, p.pid, p.serial_number) if p.vid is not None else "not USB"
+            return "%s: %s, %s, %s" % (p.device, p.description, p.manufacturer or "maker not given", usb)
+    return "%s: not in the system's list" % port
+
+
 def explain(error):
     text = str(error)
     if "PermissionError" in text or "Access is denied" in text:
@@ -77,7 +86,7 @@ class Link:
                 raw, self.partial = self.partial.split(b"\n", 1)
                 line = raw.decode("utf-8", "replace").strip("\r\x00 ")
                 if line:
-                    self.log(line)
+                    self.log("< " + line)
                     yield line
             if not data:
                 yield None
@@ -91,6 +100,7 @@ class Link:
                 self.serial.write(b"\n" + command.encode() + b"\n")
             except (serial.SerialException, OSError) as e:
                 raise LinkError("The adapter has gone: " + explain(e)) from e
+            self.log("> " + command)
             for line in self.lines(seconds):
                 if line is None:
                     continue
