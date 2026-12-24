@@ -132,11 +132,12 @@ Rev B needed one part swapped and several angles fixed at order time. Expect the
    - **Seen right on rev B's order:** the module (antenna to the bare corner), U1, U3, U4, U5.
    - **Same footprint as a checked part, different part:** U8 (CH340C): pin 1 dot at the small
      triangle on the board.
-   - **Turned by the usual amount, never seen:** Q1, Q2, Q3 and U7. They only fit one way round.
+   - **Turned by the usual amount, and seen right in the preview on 2026-12-24:** Q1, Q2, Q3, U7.
+   - **Seen wrong in that preview and turned half a turn since:** J11 (card slot). Its eight
+     leads must sit on the eight pads at the board edge. Look again.
    - **Not turned at all, and not symmetrical. Look at each:** J7 (USB-C: mouth at the board
      edge), U9 (GPS: pin 1 dot at the triangle), U10 (motion chip: pin 1 dot at the triangle),
-     J10 (antenna socket: centre pad towards the receiver), J11 (card slot: contacts at the board
-     edge, opening facing out), J2 and the other terminals (wire
+     J10 (antenna socket: centre pad towards the receiver), J2 and the other terminals (wire
      entry facing the board's end).
    - D1, D2, D4: band at the marked end. C1: + on the "+".
 
