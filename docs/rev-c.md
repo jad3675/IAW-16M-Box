@@ -7,7 +7,7 @@ meant to be, so that the decisions do not live only in a conversation.
 ![Floor plan](rev-c-plan.png)
 
 The floor plan is to scale. Its blocks are areas to aim for, not a layout. `make_rev_c_plan.py`
-draws it.
+writes it as an SVG; the picture here is that, rendered.
 
 ## What changes, and why
 
