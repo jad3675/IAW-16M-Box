@@ -16,11 +16,11 @@ CHECKED = {"ESP32-WROOM-32E": 270, "SOIC-8_3.9x4.9mm_P1.27mm": 270, "SOIC-16_3.9
 # the MAX3232's footprint and so its checked angle, but it is a different part model.
 GUESSED = {"SOT-23": 180, "SOT-223-3_TabPin2": 180}
 # SEEN: wrong in JLC's preview on the rev C order of 2026-12-24 and turned here. The card slot's
-# model came in with its eight leads at the end away from the pads. Not yet seen right.
-SEEN = {"microSD_HC_Molex_104031-0811": 180}
+# model came in with its eight leads at the end away from the pads (seen right after the turn);
+# the antenna socket's came in a quarter turn out, its two wide lugs across the narrow pad.
+SEEN = {"microSD_HC_Molex_104031-0811": 180, "U.FL_Hirose_U.FL-R-SMT-1_Vertical": 90}
 # Not corrected at all, and not symmetrical: look at each of these in the preview.
-LOOK = ("USB_C_Receptacle_HRO_TYPE-C-31-M-12", "Quectel_L76", "LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y",
-        "U.FL_Hirose_U.FL-R-SMT-1_Vertical", "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal")
+LOOK = ("USB_C_Receptacle_HRO_TYPE-C-31-M-12", "Quectel_L76", "LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y", "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal")
 ROT_FIX = CHECKED | GUESSED | SEEN
 
 

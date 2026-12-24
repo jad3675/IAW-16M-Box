@@ -134,10 +134,12 @@ Rev B needed one part swapped and several angles fixed at order time. Expect the
      triangle on the board.
    - **Turned by the usual amount, and seen right in the preview on 2026-12-24:** Q1, Q2, Q3, U7.
    - **Seen wrong in that preview and turned half a turn since:** J11 (card slot). Its eight
-     leads must sit on the eight pads at the board edge. Look again.
+     leads must sit on the eight pads at the board edge. Seen right after the turn.
+   - **Seen wrong and turned a quarter turn since:** J10 (antenna socket). Its two wide lugs go
+     on the two wide pads, its centre lead points at the receiver. Look again.
    - **Not turned at all, and not symmetrical. Look at each:** J7 (USB-C: mouth at the board
      edge), U9 (GPS: pin 1 dot at the triangle), U10 (motion chip: pin 1 dot at the triangle),
-     J10 (antenna socket: centre pad towards the receiver), J2 and the other terminals (wire
+     J2 and the other terminals (wire
      entry facing the board's end).
    - D1, D2, D4: band at the marked end. C1: + on the "+".
 
