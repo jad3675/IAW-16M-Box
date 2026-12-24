@@ -32,9 +32,12 @@ PLACE = {
     "R22": (10.0, 38.6, 0), "R23": (17.4, 38.6, 0),
     "U7": (25.5, 34.2, 270), "D4": (22.5, 44.6, 270), "C20": (20.6, 36.0, 270), "C21": (25.6, 41.0, 270),
     "JP5": (28.6, 40.4, 270),
-    # RS-232 for the AiM, top middle
-    "U4": (41.5, 11.6, 0), "C14": (34.3, 8.4, 90), "C15": (34.3, 12.0, 90), "C16": (32.0, 8.4, 90),
-    "C17": (32.0, 12.6, 90), "C18": (47.5, 8.0, 90),
+    # microSD slot on the top edge, the card going in from outside the board
+    "J11": (44.5, 6.6, 0), "C31": (54.0, 1.7, 0), "C32": (54.4, 4.2, 0),
+    "R32": (57.8, 1.7, 0), "R33": (61.5, 1.7, 0), "R34": (65.2, 1.7, 0), "R35": (68.9, 1.7, 0),
+    # RS-232 for the AiM, below the card slot
+    "U4": (42.7, 17.2, 90), "C16": (33.6, 14.5, 0), "C14": (33.6, 16.6, 0), "C15": (33.6, 18.7, 0),
+    "C17": (33.6, 20.8, 0), "C18": (36.4, 15.4, 90),
     # ADC, with the dividers between it and the wideband terminals: rev B's arrangement
     "U3": (40.0 + AX, 9.0 + AY, 0), "C13": (40.0 + AX, 12.6 + AY, 180),
     "R5": (53.0 + AX, 4.5 + AY, 180), "R4": (58.0 + AX, 4.5 + AY, 180),
@@ -51,8 +54,8 @@ PLACE = {
     "F2": (72.0, 26.5, 0), "F3": (76.0, 35.0, 0),
     "R30": (49.0, 25.0, 0), "R31": (49.0, 27.1, 0), "C30": (44.5, 27.1, 0),
     # motion chip, near the middle of the board
-    "U10": (39.5, 22.5, 0), "C25": (39.5, 19.0, 0), "C26": (39.5, 25.7, 180),
-    "R28": (35.0, 21.4, 0), "R29": (35.0, 23.5, 0),
+    "U10": (39.5, 26.5, 0), "C25": (39.5, 23.0, 0), "C26": (39.5, 29.7, 180),
+    "R28": (44.5, 22.4, 0), "R29": (44.5, 24.5, 0),
     # GPS receiver, bottom middle, antenna socket to its right
     "U9": (38.5, 42.2, 0), "C22": (31.3, 38.6, 90), "C23": (31.3, 44.4, 90),
     "Q3": (41.3, 34.4, 0), "R26": (36.6, 33.4, 0), "R27": (36.6, 35.5, 0),
@@ -65,8 +68,6 @@ PLACE = {
     # bare pads on the underside
     "TP8": (6.0, 29.0, 0), "TP9": (9.0, 29.0, 0), "TP10": (12.0, 29.0, 0), "TP11": (15.0, 29.0, 0),
     "TP5": (18.0, 29.0, 0), "TP7": (21.0, 29.0, 0),
-    "TP13": (30.0, 17.0, 0), "TP14": (33.0, 17.0, 0), "TP15": (36.0, 17.0, 0), "TP16": (39.0, 17.0, 0),
-    "TP17": (42.0, 17.0, 0), "TP18": (45.0, 17.0, 0),
     "TP1": (64.0, 26.0, 0), "TP2": (61.0, 26.0, 0), "TP3": (58.0, 26.0, 0), "TP4": (55.0, 26.0, 0),
     "TP6": (52.0, 33.5, 0), "TP12": (33.6, 30.8, 0),
 }
@@ -178,7 +179,7 @@ def build(path):
     for pts in ([(0, 0), (L, 0), (L, 0.55), (0, 0.55)], [(0, W - 0.55), (L, W - 0.55), (L, W), (0, W)],
                 [(0, 0), (0.55, 0), (0.55, W), (0, W)], [(L - 0.55, 0), (L, 0), (L, W), (L - 0.55, W)]):
         rule_area(board, pts, "edge", [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu], pour=False)
-    text(board, pcbnew.F_SilkS, "16M box C", 38.0, 30.2, 1.5)
+    text(board, pcbnew.F_SilkS, "16M box C", 30.0, 3.4, 1.5)
     text(board, pcbnew.B_SilkS, "github.com/jad3675/IAW-16M-Box", 62.0, 12.0, 1.2)
     text(board, pcbnew.B_SilkS, "rev C", 62.0, 15.0, 1.2)
     for ref, y1 in TERMS.items():
@@ -194,7 +195,6 @@ def build(path):
     for ref in sorted(BOTTOM):
         x, y, _ = PLACE[ref]
         text(board, pcbnew.B_SilkS, PARTS[ref][1], x, y + 1.9, 0.7)
-    text(board, pcbnew.B_SilkS, "card", 37.5, 14.6, 0.8)
     text(board, pcbnew.B_SilkS, "serial", 10.5, 26.6, 0.8)
     board.Save(path)
     return board

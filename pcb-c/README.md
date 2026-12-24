@@ -26,7 +26,7 @@ New:
 | USB-C | CH340C bridge with the usual two-transistor automatic reset | Programs the board. USB also powers it through its own small regulator, so it can be flashed on the bench with nothing else connected. |
 | Fuses | Three resettable, 0.5 A hold, 30 V | One in the +12 V input, one each between the ECU plug's ground and the AiM's ground and the board's ground |
 | Supply reading | 100 k and 10 k divider | The 12 V rail (after the reverse diode) to pin 36. 16 V reads 1.45 V. |
-| Card | Six bare pads underneath | CS 5, SCK 18, MISO 19, MOSI 23, 3.3 V, ground. For an SPI card breakout on wires. Nothing fitted. |
+| Card | microSD slot, Molex 104031-0811, fitted | On the top edge beside the module; the card goes in from outside the board and stands 3 mm proud of the edge. SPI: CS 5, SCK 18, MISO 19, MOSI 23. Card switch to pin 4. |
 | Mounting | Two 3.2 mm holes | Diagonal corners |
 
 ## Wires
@@ -56,7 +56,7 @@ three-way). Top to bottom, as printed beside them:
   has to be taken off the rail.
 - **Underside pads.** Serial: TXD0, RXD0, EN, IO0, 3V3, GND, for a USB-serial adapter if the USB
   bridge does not work. The bridge reaches RXD0 through 1 k, so an adapter wins. Test: K, L, TX,
-  RX, 12V, and the GPS receiver's serial input. Card: as above.
+  RX, 12V, and the GPS receiver's serial input.
 
 ## Where it differs from the plan
 
@@ -65,7 +65,7 @@ three-way). Top to bottom, as printed beside them:
 | About 85 x 45 mm | 94 x 50 mm (rev B is 110 x 50) | Everything rev B has, plus the new parts, does not fit in 85 x 45 on one side. |
 | A small surface-mount regulator, a lower capacitor | Rev B's through-hole regulator and 10.5 mm capacitor | Both are known to work. So the board is no lower than rev B. |
 | A backup supply for the GPS receiver | None: its backup pin is tied to 3.3 V | No part was chosen. The receiver starts cold every time the key goes on, which takes it about half a minute under open sky. |
-| A card slot footprint | Six bare pads underneath | No slot's footprint could be checked against a part JLC stocks. |
+| A card slot footprint, left empty, underneath | A slot on top, fitted | Asked for. On top so the board is still assembled from one side. |
 | Module's antenna at the short end | Module in a corner, antenna along the long edge at the end away from the wires | It wastes less board. The corner under and beside the antenna has no copper on any layer. |
 | | A USB regulator | Not in the plan. Lets the board be flashed from USB alone. |
 
@@ -80,7 +80,7 @@ library footprint), vias 0.3 mm drill. All inside JLC's ordinary four-layer limi
 
 - KiCad's electrical rule check on the schematic: no errors. Two warnings, both for the motion
   chip's address and unused-bus pins being tied to ground, which is intended.
-- Every pad's net on the board compared with the schematic's netlist: 293 pins, no differences.
+- Every pad's net on the board compared with the schematic's netlist: 311 pins, no differences.
 - KiCad's design rule check on the routed board: no errors, nothing unconnected. The warnings are
   silkscreen overlaps.
 - Each new part's LCSC number was found on LCSC's or JLC's site on 2026-12-24, and each new
@@ -99,6 +99,10 @@ Rev B needed one part swapped and several angles fixed at order time. Expect the
   which this footprint does not have and this board does not use; the top layer under the
   receiver is kept bare of copper so they face nothing but solder mask. Not confirmed against
   Quectel's own land pattern drawing.
+- **The card slot's direction.** It is placed by the outline in KiCad's footprint for this part,
+  which shows the card entering at the end with the eight contacts. That end is at the board
+  edge. Not checked against Molex's drawing. Whether the card switch closes or opens with a
+  card in is for the firmware to find out.
 - **The GPS antenna feed** (10 ohm, 68 nH, 100 pF) is copied from the schematic of Waveshare's
   ESP32-S3 board that carries the same receiver, not worked out. It suits a 3.3 V active antenna.
 - **Two regulators on one rail.** With USB only, the USB regulator holds the 3.3 V rail up and
@@ -113,7 +117,8 @@ Rev B needed one part swapped and several angles fixed at order time. Expect the
   antenna line is about 5 mm long and the wideband parts are arranged as on rev B.
 - **Placement angles.** See below.
 - **The case.** Rev B's does not fit. None is drawn.
-- **Firmware** for the GPS, the motion chip, the log and the supply reading: none is written.
+- **Firmware** for the GPS, the motion chip, the card, the log and the supply reading: none is
+  written.
 
 ## Ordering from JLCPCB
 
@@ -130,7 +135,8 @@ Rev B needed one part swapped and several angles fixed at order time. Expect the
    - **Turned by the usual amount, never seen:** Q1, Q2, Q3 and U7. They only fit one way round.
    - **Not turned at all, and not symmetrical. Look at each:** J7 (USB-C: mouth at the board
      edge), U9 (GPS: pin 1 dot at the triangle), U10 (motion chip: pin 1 dot at the triangle),
-     J10 (antenna socket: centre pad towards the receiver), J2 and the other terminals (wire
+     J10 (antenna socket: centre pad towards the receiver), J11 (card slot: contacts at the board
+     edge, opening facing out), J2 and the other terminals (wire
      entry facing the board's end).
    - D1, D2, D4: band at the marked end. C1: + on the "+".
 

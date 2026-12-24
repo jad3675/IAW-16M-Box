@@ -4,11 +4,11 @@ Qty,Refs,Value,Footprint,LCSC,Part
 1,D2,SMCJ24A,D_SMC,C10771,"SMCJ24A, 1.5 kW unidirectional TVS"
 2,D1 D4,SS34,D_SMA,C8678,"SS34, 3 A 40 V Schottky"
 1,C1,220uF 35V,CP_Elec_8x10.5,C2983323,GVT1V227M0810CNVC
-20,C2 C30 C19 C10 C3 C4 C7 C8 C13 C5 C6 C14 C15 C16 C17 C18 C23 C24 C25 C26,100nF,C_0805_2012Metric,C28233,"Samsung CL21B104KCFNNNE, 100 V"
+21,C2 C30 C19 C10 C3 C4 C7 C8 C13 C5 C6 C14 C15 C16 C17 C18 C23 C24 C25 C26 C31,100nF,C_0805_2012Metric,C28233,"Samsung CL21B104KCFNNNE, 100 V"
 1,U2,K7803-1000R3,Converter_DCDC_TRACO_TSR-1_THT,C5369647,"YLPTEC K7803-1000R3, 6-36 V in"
-5,C12 C20 C21 C9 C22,10uF,C_1206_3216Metric,C13585,Samsung CL31A106KBHNNNE
+6,C12 C20 C21 C9 C22 C32,10uF,C_1206_3216Metric,C13585,Samsung CL31A106KBHNNNE
 1,R30,100k,R_0805_2012Metric,C149504,UniOhm 0805W8F1003T5E
-7,R31 R20 R21 R12 R13 R26 R27,10k,R_0805_2012Metric,C17414,UniOhm 0805W8F1002T5E
+11,R31 R20 R21 R12 R13 R26 R27 R32 R33 R34 R35,10k,R_0805_2012Metric,C17414,UniOhm 0805W8F1002T5E
 1,J7,USB-C,USB_C_Receptacle_HRO_TYPE-C-31-M-12,C165948,HRO TYPE-C-31-M-12
 2,R22 R23,5.1k,R_0805_2012Metric,C27834,UniOhm 0805W8F5101T5E
 1,U7,AMS1117-3.3,SOT-223-3_TabPin2,C6186,AMS1117-3.3
@@ -41,20 +41,17 @@ Qty,Refs,Value,Footprint,LCSC,Part
 1,L1,68nH,L_0603_1608Metric,C98082,Murata LQW18AN68NJ00D
 1,J10,U.FL,U.FL_Hirose_U.FL-R-SMT-1_Vertical,C88374,Hirose U.FL-R-SMT-1(80)
 1,U10,LSM6DS3TR-C,LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,C967633,ST LSM6DS3TR-C
+1,J11,microSD,microSD_HC_Molex_104031-0811,C585350,"Molex 104031-0811, push-pull, with card switch"
 1,TP1,K,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP2,L,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP3,TX,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP4,RX,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
-2,TP5 TP17,3V3,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP5,3V3,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP6,12V,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
-2,TP7 TP18,GND,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP7,GND,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP8,TXD0,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP9,RXD0,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP10,EN,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP11,IO0,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 1,TP12,GPS RX,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
-1,TP13,CS,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
-1,TP14,SCK,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
-1,TP15,MISO,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
-1,TP16,MOSI,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
 2,H1 H2,M3,MountingHole_3.2mm_M3,,no part: bare copper or a hole

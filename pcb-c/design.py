@@ -14,7 +14,7 @@ Carried over from rev B, where they were checked against the data sheets and the
   Diodes: pad 1 is the cathode. Electrolytic: pad 1 is +. LED: pad 1 is the cathode.
 New in rev C, from the makers' documents, not yet built:
   ESP32-WROOM-32E: 4 IO36, 5 IO39, 6 IO34, 7 IO35, 8 IO32, 9 IO33, 10 IO25, 11 IO26, 12 IO27,
-                   29 IO5, 30 IO18, 31 IO19, 37 IO23 (the rest as rev B)
+                   26 IO4, 29 IO5, 30 IO18, 31 IO19, 37 IO23 (the rest as rev B)
   LC76G (Quectel hardware design 1.2): 1 GND, 2 TXD, 3 RXD, 4 1PPS, 6 V_BCKP, 8 VCC,
                    9 RESET_N, 10 GND, 11 RF_IN, 12 GND, 14 VDD_RF, 16 SDA, 17 SCL.
                    5, 7, 13, 15, 18 left open. Pads 19-28 are under the module and are not
@@ -42,6 +42,7 @@ SOT23 = "Package_TO_SOT_SMD:SOT-23"
 F1812 = "Fuse:Fuse_1812_4532Metric"
 SW = "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A"
 HOLE = "MountingHole:MountingHole_3.2mm_M3"
+SDSLOT = "Connector_Card:microSD_HC_Molex_104031-0811"
 
 # LCSC (JLCPCB) part for each value + footprint.
 # "rev B" = ordered and assembled on rev B. "2026-12-24" = part page found on that day; stock
@@ -81,6 +82,7 @@ LCSC = {
     ("USB-C", "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"): ("C165948", "HRO TYPE-C-31-M-12"),
     ("U.FL", "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical"): ("C88374", "Hirose U.FL-R-SMT-1(80)"),
     ("ECU", TERM3): ("C474893", "Cixi Kefa KF350-3.5-3P screw terminal"),
+    ("microSD", SDSLOT): ("C585350", "Molex 104031-0811, push-pull, with card switch"),
 }
 for _v in ("+12V", "WB1", "WB2", "AiM"):
     LCSC[(_v, TERM2)] = ("C474892", "Cixi Kefa KF350-3.5-2P screw terminal")
@@ -155,7 +157,7 @@ PARTS = {
             "25": "IO0", "27": "K_RX", "28": "K_TX", "33": "SDA", "36": "SCL",
             "10": "AIM_TX", "12": "LED", "34": "RXD0", "35": "TXD0",
             "4": "VSENSE", "5": "GPS_TXD", "6": "IMU_INT", "7": "GPS_PPS", "8": "SDA2", "9": "SCL2",
-            "11": "GPS_RST", "29": "SD_CS", "30": "SD_SCK", "31": "SD_MISO", "37": "SD_MOSI"}, ""),
+            "11": "GPS_RST", "26": "SD_DET", "29": "SD_CS", "30": "SD_SCK", "31": "SD_MISO", "37": "SD_MOSI"}, ""),
     "C9": c("10uF", "+3V3", "GND", C1206, "at module pin 2"),
     "C10": c("100nF", "+3V3", "GND", note="at module pin 2"),
     "R12": r("10k", "+3V3", "EN"),
@@ -235,15 +237,23 @@ PARTS = {
              "8": "+3V3", "12": "+3V3", "13": "SCL2", "14": "SDA2"}, "address 6Ah"),
     "C25": c("100nF", "+3V3", "GND", note="at the motion chip, VDD"),
     "C26": c("100nF", "+3V3", "GND", note="at the motion chip, VDDIO"),
-    # ---- bare pads on the underside: test points, a way in without USB, and a card
+    # ---- microSD slot, SPI. Pins: 1 DAT2, 2 CS, 3 data in, 4 supply, 5 clock, 6 ground,
+    # 7 data out, 8 DAT1; 9 and 10 are the card switch, 11 the shell.
+    "J11": ("Connector:Micro_SD_Card_Det2", "microSD", SDSLOT,
+            {"1": "SD_D2", "2": "SD_CS", "3": "SD_MOSI", "4": "+3V3", "5": "SD_SCK", "6": "GND",
+             "7": "SD_MISO", "8": "SD_D1", "9": "GND", "10": "SD_DET", "11": "GND"}, "card in from the board edge"),
+    "R32": r("10k", "+3V3", "SD_CS", note="also holds pin 5 high at start-up"),
+    "R33": r("10k", "+3V3", "SD_MISO"),
+    "R34": r("10k", "+3V3", "SD_D1", note="unused card line"),
+    "R35": r("10k", "+3V3", "SD_D2", note="unused card line"),
+    "C31": c("100nF", "+3V3", "GND", note="at the card"),
+    "C32": c("10uF", "+3V3", "GND", C1206, "at the card"),
+    # ---- bare pads on the underside: test points and a way in without USB
     "TP1": tp("K", "KLINE"), "TP2": tp("L", "LLINE"), "TP3": tp("TX", "K_TX"), "TP4": tp("RX", "K_RX"),
     "TP5": tp("3V3", "+3V3"), "TP6": tp("12V", "V12P"), "TP7": tp("GND", "GND"),
     "TP8": tp("TXD0", "TXD0", "serial out"), "TP9": tp("RXD0", "RXD0", "serial in"),
     "TP10": tp("EN", "EN"), "TP11": tp("IO0", "IO0"),
     "TP12": tp("GPS RX", "GPS_RXD", "the receiver's serial input"),
-    "TP13": tp("CS", "SD_CS", "card"), "TP14": tp("SCK", "SD_SCK", "card"),
-    "TP15": tp("MISO", "SD_MISO", "card"), "TP16": tp("MOSI", "SD_MOSI", "card"),
-    "TP17": tp("3V3", "+3V3", "card"), "TP18": tp("GND", "GND", "card"),
     "H1": ("Mechanical:MountingHole", "M3", HOLE, {}, ""),
     "H2": ("Mechanical:MountingHole", "M3", HOLE, {}, ""),
 }
