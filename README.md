@@ -25,7 +25,7 @@ ridden with, and the list of what is still unknown is [below](#not-yet-known).
 | AiM output, `PROT_UART` | Packets tested against AiM's document; rests at -5 V on the first board; never on a logger |
 | Wifi page and first-run setup | Setup and live readings worked on the bike with firmware 0.5 or 0.6. The full page of 0.7 is tested in a browser against the engine and a pretend ECU, not yet on a board |
 | App: Box button, session through the box, lambda on the Live tab, in logs and by map cell | Tested through the real firmware built for the desktop; the Bluetooth layer itself has never run |
-| Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md) |
+| Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md). Rev C (GPS, motion, USB-C, 16 MB) is drawn, not ordered: [pcb-c/](pcb-c/README.md) |
 | K and L lines | Researched: the 1.6M listens on L and answers on K, and diagnostic tools need both connected. The board drives both. [docs/hardware.md](docs/hardware.md#the-l-wire) |
 | Case | Drawn, not yet printed: ASA tray, lid and plug, print files in [case/](case/README.md) |
 | A box on a bench, then on the bike | Both done once. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
@@ -197,6 +197,7 @@ the project selects.
 | `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. The tests use it, and the build takes the log viewer and chip reader from it. |
 | `run_tests.py` | Every test that needs no hardware. |
 | `pcb/` | KiCad 9 schematic and board, Gerbers, JLCPCB order files, parts list, and the scripts that build them. |
+| `pcb-c/` | The same for rev C: drawn, not ordered or built. [pcb-c/README.md](pcb-c/README.md) |
 
 ## Not yet known
 

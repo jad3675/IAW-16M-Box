@@ -1,0 +1,60 @@
+Qty,Refs,Value,Footprint,LCSC,Part
+1,J1,+12V,"TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal",C474892,Cixi Kefa KF350-3.5-2P screw terminal
+3,F1 F2 F3,0.5A 30V,Fuse_1812_4532Metric,C12559,"RUILON SMD1812P050TF/30, resettable"
+1,D2,SMCJ24A,D_SMC,C10771,"SMCJ24A, 1.5 kW unidirectional TVS"
+2,D1 D4,SS34,D_SMA,C8678,"SS34, 3 A 40 V Schottky"
+1,C1,220uF 35V,CP_Elec_8x10.5,C2983323,GVT1V227M0810CNVC
+20,C2 C30 C19 C10 C3 C4 C7 C8 C13 C5 C6 C14 C15 C16 C17 C18 C23 C24 C25 C26,100nF,C_0805_2012Metric,C28233,"Samsung CL21B104KCFNNNE, 100 V"
+1,U2,K7803-1000R3,Converter_DCDC_TRACO_TSR-1_THT,C5369647,"YLPTEC K7803-1000R3, 6-36 V in"
+5,C12 C20 C21 C9 C22,10uF,C_1206_3216Metric,C13585,Samsung CL31A106KBHNNNE
+1,R30,100k,R_0805_2012Metric,C149504,UniOhm 0805W8F1003T5E
+7,R31 R20 R21 R12 R13 R26 R27,10k,R_0805_2012Metric,C17414,UniOhm 0805W8F1002T5E
+1,J7,USB-C,USB_C_Receptacle_HRO_TYPE-C-31-M-12,C165948,HRO TYPE-C-31-M-12
+2,R22 R23,5.1k,R_0805_2012Metric,C27834,UniOhm 0805W8F5101T5E
+1,U7,AMS1117-3.3,SOT-223-3_TabPin2,C6186,AMS1117-3.3
+1,JP5,USB 3V3,SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm,,no part: bare copper or a hole
+1,U8,CH340C,SOIC-16_3.9x9.9mm_P1.27mm,C84681,WCH CH340C
+2,R24 R2,1k,R_0805_2012Metric,C17513,UniOhm 0805W8F1001T5E
+3,Q1 Q2 Q3,SS8050,SOT-23,C2150,JSCJ SS8050
+1,U6,ESP32-WROOM-32E-N16,ESP32-WROOM-32E,C701343,"Espressif ESP32-WROOM-32E-N16, 16 MB"
+1,C11,1uF,C_0805_2012Metric,C28323,Samsung CL21B105KBFNNNE
+1,SW1,RESET,SW_Push_1P1T_XKB_TS-1187A,C318884,XKB TS-1187A-B-A-B
+1,SW2,BOOT,SW_Push_1P1T_XKB_TS-1187A,C318884,XKB TS-1187A-B-A-B
+1,D3,LED,LED_0805_2012Metric,C2295,KT-0805R red
+2,U1 U5,L9637D,SOIC-8_3.9x4.9mm_P1.27mm,C153038,ST E-L9637D013TR
+2,R1 R3,510 1W,R_2512_6332Metric,C36171,UniOhm 25121WJ0511T4E
+1,JP3,K,SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm,,no part: bare copper or a hole
+1,JP4,L,SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm,,no part: bare copper or a hole
+1,J2,ECU,"TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal",C474893,Cixi Kefa KF350-3.5-3P screw terminal
+1,U3,ADS1115,VSSOP-10_3x3mm_P0.5mm,C37593,TI ADS1115IDGSR
+4,R15 R16 R28 R29,4.7k,R_0805_2012Metric,C17673,UniOhm 0805W8F4701T5E
+1,J3,WB1,"TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal",C474892,Cixi Kefa KF350-3.5-2P screw terminal
+1,J9,WB2,"TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal",C474892,Cixi Kefa KF350-3.5-2P screw terminal
+8,R4 R5 R6 R7 R8 R9 R10 R11,10k 0.1%,R_0805_2012Metric,C110775,"Yageo RT0805BRD0710KL, 0.1% thin film"
+1,JP1,WB1 RET,SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm,,no part: bare copper or a hole
+1,JP2,WB2 RET,SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm,,no part: bare copper or a hole
+1,U4,MAX3232,SOIC-16_3.9x9.9mm_P1.27mm,C15846,Maxim MAX3232ESE+T
+1,J4,AiM,"TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal",C474892,Cixi Kefa KF350-3.5-2P screw terminal
+1,U9,LC76G,Quectel_L76,C7437114,Quectel LC76GABMD
+1,R25,10R,R_0805_2012Metric,C17415,UniOhm 0805W8F100JT5E
+2,C27 C28,100pF,C_0603_1608Metric,C14858,"Samsung CL10C101JB8NNNC, C0G"
+1,L1,68nH,L_0603_1608Metric,C98082,Murata LQW18AN68NJ00D
+1,J10,U.FL,U.FL_Hirose_U.FL-R-SMT-1_Vertical,C88374,Hirose U.FL-R-SMT-1(80)
+1,U10,LSM6DS3TR-C,LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,C967633,ST LSM6DS3TR-C
+1,TP1,K,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP2,L,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP3,TX,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP4,RX,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+2,TP5 TP17,3V3,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP6,12V,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+2,TP7 TP18,GND,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP8,TXD0,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP9,RXD0,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP10,EN,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP11,IO0,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP12,GPS RX,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP13,CS,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP14,SCK,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP15,MISO,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+1,TP16,MOSI,TestPoint_Pad_D1.5mm,,no part: bare copper or a hole
+2,H1 H2,M3,MountingHole_3.2mm_M3,,no part: bare copper or a hole

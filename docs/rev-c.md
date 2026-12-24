@@ -1,8 +1,10 @@
 # Rev C: the plan
 
-**A plan, not a design.** Nothing here has been drawn in KiCad, no part has been checked against
-what the board house stocks, and rev B has not finished its own testing. This is what rev C is
-meant to be, so that the decisions do not live only in a conversation.
+**Now drawn.** The KiCad project and JLCPCB order files are in [../pcb-c](../pcb-c/README.md),
+which also lists where the drawn board differs from this plan (it is 94 x 50 mm, not 85 x 45, and
+keeps rev B's regulator) and what has and has not been checked. It has not been ordered or built,
+and rev B has not finished its own testing. What follows is the plan as it was written before the
+board was drawn.
 
 ![Floor plan](rev-c-plan.png)
 

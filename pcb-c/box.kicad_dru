@@ -1,0 +1,19 @@
+(version 1)
+# One thermal spoke into the pour is enough.
+(rule "spokes"
+  (constraint min_resolved_spokes 1))
+# The screw terminals are interlocking blocks set 0.1 mm apart; the library courtyard is a
+# little wider than the real body.
+(rule "terminal blocks side by side"
+  (condition "A.Reference == 'J?' && B.Reference == 'J?' && A.Reference != 'J7' && A.Reference != 'J10' && B.Reference != 'J7' && B.Reference != 'J10'")
+  (constraint courtyard_clearance (min -2mm)))
+# The library courtyard of the GPS receiver is 3.7 mm wider than its body all round, which is
+# Quectel's advice for other parts in general. Its own decoupling and antenna feed sit closer,
+# as they must: this lets parts come to about 0.5 mm from its pads.
+(rule "GPS receiver's own parts"
+  (condition "A.Reference == 'U9' || B.Reference == 'U9'")
+  (constraint courtyard_clearance (min -3.2mm)))
+# The motion chip's corner lands are 0.13 mm apart in the library footprint.
+(rule "motion chip lands"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Reference == 'U10' && B.Reference == 'U10'")
+  (constraint clearance (min 0.1mm)))
