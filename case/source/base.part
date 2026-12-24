@@ -1,0 +1,117 @@
+partdown 2
+part "Base" {
+  material "ASA" (density: 0.00107 g/mm3)
+  color "#9aa0a8"
+  made by print(walls: 3, infill: 25)
+  or made by print(walls: 3, infill: 25), material "ABS"
+  or made by print(process: "SLS"), material "PA12"
+
+  param board_l: length = 110 in 80..160 "Board length"
+  param board_w: length = 50 in 30..80 "Board width"
+  // rough: board thickness not measured, 1.6 is the usual
+  param board_t: length = 1.6 in 0.8..2.4 "Board thickness"
+  param gap: length = 0.3 in 0.1..1 "Gap round the board"
+  param wall: length = 2.4 in 1.6..4 "Wall thickness"
+  param floor: length = 2.4 in 1.2..4 "Floor thickness"
+  // why: terminal and header pins stick out under the board
+  param standoff: length = 3 in 2..6 "Room under the board"
+  // rough: tallest part taken as 10.5 (C1) plus 1 spare
+  param headroom: length = 11.5 in 9..16 "Room above the board"
+  param wire_room: length = 17 in 10..30 "Wire room past the board end"
+
+  let hx = board_l / 2
+  let hy = board_w / 2
+  let in_x0 = -hx - gap
+  let in_x1 = hx + wire_room
+  let in_y = hy + gap
+  let out_x0 = in_x0 - wall
+  let out_x1 = in_x1 + wall
+  let cx = (out_x0 + out_x1) / 2
+  let len = out_x1 - out_x0
+  let wid = 2 * (in_y + wall)
+  let z_board = floor + standoff
+  let z_top = z_board + board_t + headroom
+  let boss_x0 = in_x1 - 7.5
+  let boss_y0 = in_y - 8
+  let screw_x = in_x1 - 3.7
+  let screw_y = in_y - 4
+
+  // Outer shell of the tray
+  sketch outer_plan on xy { outline = rect(len, wid, center: [cx, 0], corner: 4) }
+  body = extrude(outer_plan, z_top)
+  // Eases the first layer so the base sits flat
+  foot_edge = chamfer(edges(body.start, body.sides), 0.6)
+
+  // Room for the board and the wires
+  // why: corners kept nearly square so the board's square corners clear them
+  sketch cavity_plan on body.end { room = rect(in_x1 - in_x0, 2 * in_y, center: [(in_x0 + in_x1) / 2, 0], corner: 0.6) }
+  cavity = cut(cavity_plan, depth: z_top - floor)
+
+  // Ledges under the board's bare long edges. They stop short of the terminal pins.
+  sketch ledge_plan on xy(floor) {
+    rail = rect(hx - 11 - in_x0 + 0.5, 2.8, center: [(hx - 11 + in_x0 - 0.5) / 2, hy - 0.6])
+    pad = rect(4.8, 2.8, center: [hx - 0.1, hy - 0.6])
+    ledges = rail + pad + mirror(rail + pad, across: x)
+  }
+  ledges = extrude(ledge_plan, standoff)
+
+  // Stops that keep the board from sliding toward the wires
+  sketch stop_plan on xy(floor) {
+    stop_back = rect(2, 5.8, center: [hx + gap + 1, in_y - 2.4])
+    stop_front = rect(2, 4.8, center: [hx + gap + 1, -in_y + 1.9])
+  }
+  stops = extrude(stop_plan, standoff + board_t)
+
+  // Corner bosses for the lid screws, at the cable end only
+  // why: kept away from the antenna end so no metal sits near it
+  sketch boss_plan on xy(floor) {
+    boss = rect(in_x1 + 0.5 - boss_x0, in_y + 0.5 - boss_y0, center: [(in_x1 + 0.5 + boss_x0) / 2, (in_y + 0.5 + boss_y0) / 2])
+    bosses = boss + mirror(boss, across: x)
+  }
+  bosses = extrude(boss_plan, z_top - floor)
+  // rough: 4.0 hole suits a common M3 x 5.7 heat-set insert, check yours
+  sketch insert_plan on xy(z_top) {
+    a = circle(d: 4.0, center: [screw_x, screw_y])
+    b = circle(d: 4.0, center: [screw_x, -screw_y])
+  }
+  insert_holes = cut(insert_plan, depth: 9)
+
+  // Comb: one notch per lead, and a drain at floor level
+  // why: 1.8 mm wire. Notches hold 4, 3, 2 and 1 wires, top to bottom in the Front view
+  sketch comb_plan on yz(out_x1 + 0.5) {
+    wide_a = slot(from: [11, z_board + 5.6], to: [11, z_top + 3], width: 4)
+    wide_b = slot(from: [1.5, z_board + 5.6], to: [1.5, z_top + 3], width: 4)
+    thin_a = slot(from: [-6.5, z_board + 4.6], to: [-6.5, z_top + 3], width: 2)
+    thin_b = slot(from: [-12.5, z_board + 4.6], to: [-12.5, z_top + 3], width: 2)
+    drain = circle(d: 2.5, center: [0, floor + 1.25])
+  }
+  comb = cut(comb_plan, depth: wall + 1)
+
+  // Pocket that the lid's tongue hooks under
+  sketch pocket_plan on xz {
+    pocket = polygon([[in_x0 + 0.2, z_top - 4], [in_x0 - 1.4, z_top - 4], [in_x0 - 1.4, z_top - 2], [in_x0 + 0.2, z_top - 0.4]])
+  }
+  tongue_pocket = cut(pocket_plan, depth: 21, both: true)
+
+  // Terminal names on the floor, each in line with its terminal
+  sketch label_plan on xy(floor) {
+    t0 = text("WB1-", height: 2, stroke: 0.4, at: [hx + 5.6, 14.7], align: center)
+    t1 = text("WB1", height: 2, stroke: 0.4, at: [hx + 5.6, 11.2], align: center)
+    t2 = text("WB2-", height: 2, stroke: 0.4, at: [hx + 5.6, 7.6], align: center)
+    t3 = text("WB2", height: 2, stroke: 0.4, at: [hx + 5.6, 4.1], align: center)
+    t4 = text("GND", height: 2, stroke: 0.4, at: [hx + 5.6, 0.5], align: center)
+    t5 = text("L", height: 2, stroke: 0.4, at: [hx + 5.6, -3.0], align: center)
+    t6 = text("GND", height: 2, stroke: 0.4, at: [hx + 5.6, -6.6], align: center)
+    t7 = text("K", height: 2, stroke: 0.4, at: [hx + 5.6, -10.1], align: center)
+    t8 = text("GND", height: 2, stroke: 0.4, at: [hx + 5.6, -13.7], align: center)
+    t9 = text("AIM", height: 2, stroke: 0.4, at: [hx + 5.6, -17.2], align: center)
+    t10 = text("GND", height: 2, stroke: 0.4, at: [hx + 5.6, -20.8], align: center)
+    t11 = text("+12V", height: 2, stroke: 0.4, at: [hx + 5.6, -24.3], align: center)
+  }
+  labels = extrude(label_plan, 0.5)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame insert_a = place(origin: [screw_x, screw_y, z_top], z: [0, 0, 1])
+  frame insert_b = place(origin: [screw_x, -screw_y, z_top], z: [0, 0, 1])
+  frame print_bed = place(body.start, at: [0, 0])
+}

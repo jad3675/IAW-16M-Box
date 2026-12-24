@@ -1,7 +1,9 @@
 # Daughter box: enclosure
 
-**Planned, not drawn.** To be modelled once the rev B boards arrive and the real heights and
-terminal positions can be measured. Nothing here has been printed.
+**Drawn, not yet printed.** The print files and what the case turned out to be are in
+[`case/`](../case/README.md). What follows is the thinking that led there; where the two differ
+(a tongue and two screws in place of four, a cable comb in place of a gland, no gasket), the
+case is right.
 
 ## Printed, not the Hammond tube
 

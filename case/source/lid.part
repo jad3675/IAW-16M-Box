@@ -1,0 +1,90 @@
+partdown 2
+part "Lid" {
+  material "ASA" (density: 0.00107 g/mm3)
+  color "#9aa0a8"
+  made by print(walls: 3, infill: 25)
+  or made by print(walls: 3, infill: 25), material "ABS"
+  or made by print(process: "SLS"), material "PA12"
+
+  use b = part("base.part")
+  param lid_t: length = 3 in 2.4..5 "Lid thickness"
+
+  let hx = b.board_l / 2
+  let hy = b.board_w / 2
+  let in_x0 = -hx - b.gap
+  let in_x1 = hx + b.wire_room
+  let in_y = hy + b.gap
+  let out_x0 = in_x0 - b.wall
+  let out_x1 = in_x1 + b.wall
+  let cx = (out_x0 + out_x1) / 2
+  let len = out_x1 - out_x0
+  let wid = 2 * (in_y + b.wall)
+  let z_board = b.floor + b.standoff
+  let z_top = z_board + b.board_t + b.headroom
+  let screw_x = in_x1 - 3.7
+  let screw_y = in_y - 4
+  // J5 programming header opening, BOOT button and LED, from the board file
+  let j5 = [-40.15, 20.15]
+  let boot = [-42.5, 14.4]
+  let led = [-46.2, -19.5]
+
+  // Flat cover on the tray's rim
+  sketch plate_plan on xy(z_top) { outline = rect(len, wid, center: [cx, 0], corner: 4) }
+  plate = extrude(plate_plan, lid_t)
+  top_edge = fillet(edges(plate.end, plate.sides), 1.2)
+
+  // Posts that press the board's bare edges onto the ledges
+  sketch post_plan on xy(z_top) {
+    p0 = rect(4, 2.05, center: [-hx + 2.5, hy - 1.025])
+    p1 = rect(4, 2.05, center: [-5, hy - 1.025])
+    p2 = rect(4, 2.05, center: [hx - 5, hy - 1.025])
+    p3 = rect(4, 2.05, center: [-hx + 7, -hy + 1.025])
+    p4 = rect(4, 2.05, center: [-8, -hy + 1.025])
+    p5 = rect(4, 2.05, center: [hx - 17, -hy + 1.025])
+  }
+  posts = extrude(post_plan, b.headroom, down: true)
+
+  // Guide tube so a pick finds the BOOT button
+  sketch tube_plan on xy(z_top) { tube = circle(d: 5, center: boot) }
+  boot_tube = extrude(tube_plan, 7.5, down: true)
+
+  // Teeth that close the comb and pinch each lead
+  // why: tooth ends leave 3.3 for stacked pairs and 1.5 for the single wire
+  sketch teeth_plan on yz(in_x1) {
+    wide_a = rect(3.6, z_top + 0.5 - (z_board + 6.9), center: [11, (z_top + 0.5 + z_board + 6.9) / 2])
+    wide_b = rect(3.6, z_top + 0.5 - (z_board + 6.9), center: [1.5, (z_top + 0.5 + z_board + 6.9) / 2])
+    thin_a = rect(1.6, z_top + 0.5 - (z_board + 6.9), center: [-6.5, (z_top + 0.5 + z_board + 6.9) / 2])
+    thin_b = rect(1.6, z_top + 0.5 - (z_board + 5.1), center: [-12.5, (z_top + 0.5 + z_board + 5.1) / 2])
+  }
+  teeth = extrude(teeth_plan, b.wall)
+
+  // Tongue that hooks under the antenna end wall, so that end needs no screws
+  sketch tongue_plan on xz {
+    hook = polygon([[in_x0 + 2.25, z_top + 0.5], [in_x0 + 0.25, z_top + 0.5], [in_x0 + 0.25, z_top - 1.05], [in_x0 - 1.1, z_top - 2.4], [in_x0 - 1.1, z_top - 3.8], [in_x0 + 2.25, z_top - 3.8]])
+  }
+  tongue = extrude(tongue_plan, 20, both: true)
+
+  // Two M3 screws at the cable end
+  lid_screws = hole(plate.end, at: [[screw_x, screw_y], [screw_x, -screw_y]], d: 3.4, counterbore_d: 6.5, counterbore_depth: 1.6)
+  // Poke hole over BOOT and a window over the status LED
+  boot_hole = hole(plate.end, at: boot, d: 2.5)
+  led_window = hole(plate.end, at: led, d: 3)
+
+  // Opening over the J5 programming header, with a seat for its plug
+  sketch seat_plan on plate.end { seat = rect(22.5, 8, center: j5, corner: 1) }
+  plug_seat = cut(seat_plan, depth: 1)
+  sketch port_plan on plate.end { port = rect(19, 4.5, center: j5, corner: 0.4) }
+  j5_port = cut(port_plan)
+
+  // Grooves for two cable ties across the lid
+  sketch groove_plan on plate.end {
+    g0 = rect(6, wid + 4, center: [-22, 0])
+    g1 = rect(6, wid + 4, center: [32, 0])
+  }
+  tie_grooves = cut(groove_plan, depth: 1)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame screw_a = place(origin: [screw_x, screw_y, z_top + lid_t], z: [0, 0, 1])
+  frame screw_b = place(origin: [screw_x, -screw_y, z_top + lid_t], z: [0, 0, 1])
+  frame print_bed = place(plate.end, at: [0, 0])
+}

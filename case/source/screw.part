@@ -1,0 +1,12 @@
+partdown 2
+part "Lid screw" {
+  material "304 stainless"
+  color "#b8bcc2"
+  bought
+  designation "ISO 7380 M3 x 8 button head screw, stainless"
+  sketch head_plan on xy { head = circle(d: 5.7) }
+  head = extrude(head_plan, 1.6)
+  sketch shank_plan on xy(1.5) { shank = circle(d: 3) }
+  shank = extrude(shank_plan, 8.1)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

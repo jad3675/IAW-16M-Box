@@ -1,0 +1,40 @@
+partdown 2
+part "Rev B board" {
+  // rough: a stand-in for the assembled board. Part heights are from the footprints, not measured
+  material "FR4" (density: 0.00185 g/mm3)
+  color "#2e7d4f"
+  bought
+  designation "16M Box rev B board, assembled"
+  mass 45 g
+
+  use b = part("base.part")
+  let zb = b.floor + b.standoff
+  let zt = zb + b.board_t
+
+  sketch pcb_plan on xy(zb) { pcb = rect(b.board_l, b.board_w) }
+  pcb = extrude(pcb_plan, b.board_t)
+  // Six two-way screw terminals along the cable end
+  sketch term_plan on xy(zt - 0.1) { terms = rect(7.8, 42.5, center: [50.1, -3.8]) }
+  terminals = extrude(term_plan, 8.6)
+  // Radio module, antenna toward -X
+  sketch module_plan on xy(zt - 0.1) { module = rect(25.5, 18, center: [-42.2, 0]) }
+  module = extrude(module_plan, 3.3)
+  // Tall parts: capacitor C1 and regulator U2
+  sketch cap_plan on xy(zt - 0.1) { cap = circle(d: 8, center: [24, -14.3]) }
+  cap = extrude(cap_plan, 10.6)
+  sketch reg_plan on xy(zt - 0.1) { reg = rect(11.7, 7.6, center: [8.5, -18.2]) }
+  regulator = extrude(reg_plan, 10.3)
+  // Headers J5 and J6, and the BOOT button
+  sketch header_plan on xy(zt - 0.1) {
+    j5 = rect(15.3, 2.6, center: [-40.15, 20])
+    j6 = rect(10.2, 2.6, center: [-23.2, -20.5])
+  }
+  headers = extrude(header_plan, 8.6)
+  sketch boot_plan on xy(zt - 0.1) { sw = rect(5.1, 5.1, center: [-42.5, 14.4]) }
+  boot_button = extrude(boot_plan, 2.6)
+  // Solder tails under the terminals
+  sketch tail_plan on xy(zb + 0.1) { tails = rect(1.2, 40, center: [50, -3.8]) }
+  tails = extrude(tail_plan, 2, down: true)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

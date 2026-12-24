@@ -1,0 +1,44 @@
+partdown 2
+part "J5 plug" {
+  material "ASA" (density: 0.00107 g/mm3)
+  color "#9aa0a8"
+  made by print(walls: 2, infill: 100)
+  or made by print(walls: 2, infill: 100), material "ABS"
+
+  use b = part("base.part")
+  use l = part("lid.part")
+  let z_top = b.floor + b.standoff + b.board_t + b.headroom
+  let zf = z_top + l.lid_t - 1
+  let ox = -40.15
+  let oy = 20.15
+  // why: 0.35 bumps on bowing leaves grip the 4.5 opening on tight and loose printers
+  param bump: length = 0.35 in 0.2..0.6 "Grip bump height"
+
+  // Flange that sits flush in the lid's seat
+  sketch flange_plan on xy(zf) { flange = rect(22.1, 7.6, center: [ox, oy], corner: 1) }
+  flange = extrude(flange_plan, 1)
+
+  // End blocks that locate the plug in the opening
+  sketch block_plan on xy(zf + 0.1) {
+    e0 = rect(1.5, 3.8, center: [ox - 8.6, oy])
+    e1 = rect(1.5, 3.8, center: [ox + 8.6, oy])
+  }
+  blocks = extrude(block_plan, 3.3, down: true)
+
+  // Two leaves bridged between the blocks, free of the flange so they can bow
+  sketch leaf_plan on xy(zf - 0.8) {
+    f0 = rect(17.2, 1, center: [ox, oy + 1.65])
+    f1 = rect(17.2, 1, center: [ox, oy - 1.65])
+  }
+  leaves = extrude(leaf_plan, 2.4, down: true)
+
+  // Ramped bumps in the middle of each leaf
+  sketch bump_plan on yz(ox - 1.5) {
+    up = polygon([[oy + 1.95, zf - 2.5], [oy + 2.15 + bump, zf - 1.9], [oy + 2.15 + bump, zf - 1.4], [oy + 1.95, zf - 0.9]])
+    dn = polygon([[oy - 1.95, zf - 2.5], [oy - 2.15 - bump, zf - 1.9], [oy - 2.15 - bump, zf - 1.4], [oy - 1.95, zf - 0.9]])
+  }
+  bumps = extrude(bump_plan, 3)
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame print_bed = place(flange.end, at: [0, 0])
+}
