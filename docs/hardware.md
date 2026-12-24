@@ -245,9 +245,10 @@ The board arrives assembled with no firmware. Nothing on the bike until steps 1 
    near TP6 (the 510 Ω pull-ups). `LINE FAULT` here means the box cannot hear its own bytes.
 4. **The bike.** Bike plug position 1 (L, blue) to J2's L, position 2 (ground) to J2's GND, position
    3 (K, white) to J8's K. Switched 12 V, fused at the tap, to J1. Key on with the log running.
-   Leave J1's ground empty: the box is grounded through the plug, beside K and L, and a second
-   ground to the battery makes the board a side path for starter current if the bike's main ground
-   is poor. Connect that ground first and take it off last.
+   J1's ground may be connected as well, which is how the Fiat adapter leads do it: take it from a
+   harness ground in the same area as the 12 V feed, not from a separate run to the battery or the
+   engine. With it left empty the box is grounded through the plug alone, which also works. A 1 or
+   2 A fuse in that ground lead is cheap cover against a failed main ground on the bike.
    Go by position, not colour: the bought 3-wire lead used on the first bike has black on position
    1 (L), **red on 2 (ground)** and blue on 3 (K). Check yours with a meter.
 5. Wideband and AiM afterwards, one at a time.

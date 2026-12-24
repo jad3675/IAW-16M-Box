@@ -193,7 +193,7 @@ the project selects.
 | `firmware/host/host_main.cpp` | The engine built for a desk, for the tests above. |
 | `tool/` | The flashing and bench-test program, a Python package, and `build.py` that packs it into an exe. |
 | `case/` | The printed case: STLs, the model they came from, and how it goes together. |
-| `docs/` | Hardware, link, wiring diagram, enclosure. `docs/make_wiring.py` redraws the diagram. |
+| `docs/` | Hardware, link, wiring diagram, enclosure, and [the plan for rev C](docs/rev-c.md). `docs/make_wiring.py` redraws the diagram. |
 | `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. The tests use it, and the build takes the log viewer and chip reader from it. |
 | `run_tests.py` | Every test that needs no hardware. |
 | `pcb/` | KiCad 9 schematic and board, Gerbers, JLCPCB order files, parts list, and the scripts that build them. |
