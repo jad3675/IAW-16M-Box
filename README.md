@@ -27,7 +27,7 @@ ridden with, and the list of what is still unknown is [below](#not-yet-known).
 | App: Box button, session through the box, lambda on the Live tab, in logs and by map cell | Tested through the real firmware built for the desktop; the Bluetooth layer itself has never run |
 | Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md) |
 | K and L lines | Researched: the 1.6M listens on L and answers on K, and diagnostic tools need both connected. The board drives both. [docs/hardware.md](docs/hardware.md#the-l-wire) |
-| Case | Planned, not drawn: printed ABS or ASA, see [docs/enclosure.md](docs/enclosure.md) |
+| Case | Drawn, not yet printed: ASA tray, lid and plug, print files in [case/](case/README.md) |
 | A box on a bench, then on the bike | Both done once. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
 
 ## What the firmware does
@@ -192,6 +192,7 @@ the project selects.
 | `firmware/web/` | The wifi pages. `m16.js` is the page's half of the link and the meanings, `app.js` the drawing, `pack.py` compresses them and the app's log viewer into the firmware, and `node web/sim.js` serves the page on a desk with a pretend ECU behind the real engine. |
 | `firmware/host/host_main.cpp` | The engine built for a desk, for the tests above. |
 | `tool/` | The flashing and bench-test program, a Python package, and `build.py` that packs it into an exe. |
+| `case/` | The printed case: STLs, the model they came from, and how it goes together. |
 | `docs/` | Hardware, link, wiring diagram, enclosure. `docs/make_wiring.py` redraws the diagram. |
 | `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. The tests use it, and the build takes the log viewer and chip reader from it. |
 | `run_tests.py` | Every test that needs no hardware. |
