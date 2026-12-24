@@ -317,6 +317,23 @@ int selftest() {
         CHECK(LineGuard::isTest(uint8_t(b)) == listed, "test list wrong for %02X", b);
     }
 
+    // 1b. a wideband reading's age. The stamp can be a tick ahead of the clock that read it:
+    // that must count as fresh, which it did not until firmware 0.9 (one look in ten came up empty).
+    CHECK(fresh(1000, 1000, 150), "a reading made this tick is not fresh");
+    CHECK(fresh(1000, 1001, 150), "a reading stamped one tick ahead is not fresh");
+    CHECK(fresh(1149, 1000, 150), "a reading 149 ms old is not fresh");
+    CHECK(!fresh(1150, 1000, 150), "a reading 150 ms old is fresh");
+    CHECK(!fresh(5000, 1000, 150), "a reading four seconds old is fresh");
+    CHECK(fresh(5, 0xFFFFFFFBu, 150), "a reading from just before the clock wrapped is not fresh");
+    {   // the box's own stamping, replayed: a stamp every 10 ms, made odd, read at every millisecond
+        int empty = 0;
+        for (uint32_t now = 100; now < 5100; now++) {
+            uint32_t at = ((now / 10) * 10) | 1;
+            if (!fresh(now, at, 150)) empty++;
+        }
+        CHECK(empty == 0, "%d looks of 5000 found no fresh reading", empty);
+    }
+
     // 2. the AiM stream. 1003 rpm is the worked example in circulation: 01 A3 03 EB 92.
     {
         uint8_t pk[5];

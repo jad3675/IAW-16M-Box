@@ -44,6 +44,15 @@ struct Analog {
     virtual ~Analog() {}
 };
 
+/**
+ * Whether a reading stamped at [at] is still fresh at [now], both in milliseconds. The stamp is
+ * written by another task and may be a tick ahead of a clock that was read first, so the age is
+ * taken as signed: a reading from "the future" is fresh, not four billion milliseconds old.
+ */
+inline bool fresh(uint32_t now, uint32_t at, uint32_t limitMs) {
+    return int32_t(now - at) < int32_t(limitMs);
+}
+
 /** Somewhere to keep the wideband calibration across power cycles. */
 struct Store {
     virtual bool load(Cal cal[2]) = 0;

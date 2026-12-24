@@ -32,7 +32,7 @@ writes the latest of each with the time it was run.
 | Check | How | Covers |
 |---|---|---|
 | Box answers | by itself | module, flash size, firmware version |
-| Wideband ADC | by itself, for five seconds | U3, I2C pull-ups. Fails if the chip drops out at all; firmware 0.6 also counts retries and lost readings since it started |
+| Wideband ADC | by itself, for five seconds | U3, I2C pull-ups. Fails if the chip drops out at all; firmware 0.6 also counts retries and lost readings since it started . **Firmware 0.6 to 0.8 fail this check on a good board**: about one look in ten wrongly came up empty. A line reading `... 0 retried, 0 lost` with FAIL is that fault, not the chip. Fixed in 0.9 |
 | K driver, echo and levels | by itself | U1, R1: bytes out and back at both speeds |
 | Wifi and Bluetooth | by itself | the box's network is up, it can hear others, Bluetooth is advertising |
 | Supplies | meter | U2, D1, D2 |

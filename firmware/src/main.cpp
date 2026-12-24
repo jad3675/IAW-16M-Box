@@ -56,7 +56,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 namespace {
 
 #define FW_MAJOR_ 0
-#define FW_MINOR_ 8
+#define FW_MINOR_ 9
 #define TEXT_(x) #x
 #define TEXT(x) TEXT_(x)
 constexpr uint8_t FW_MAJOR = FW_MAJOR_, FW_MINOR = FW_MINOR_;
@@ -157,7 +157,8 @@ struct Wideband : m16::Analog {
         uint8_t valid = 0;
         for (int ch = 0; ch < 2; ch++) {
             out[ch] = mv[ch];
-            if (atMs[ch] != 0 && now - atMs[ch] < 150) valid |= uint8_t(1 << ch);
+            uint32_t at = atMs[ch];                       // the stamp is odd, so it can be a tick ahead of now
+            if (at != 0 && m16::fresh(now, at, 150)) valid |= uint8_t(1 << ch);
         }
         return valid;
     }
