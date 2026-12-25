@@ -120,6 +120,8 @@ not frozen.
 ### Flashing and testing a new board
 
 `16M-Box-Tool.exe` in Windows does both, with the firmware packed in: see [tool/](tool/README.md).
+The exe and the firmware `.bin` for each version are on the
+[Releases](https://github.com/jad3675/IAW-16M-Box/releases) page, built by GitHub from this repo.
 It checks the K driver, the ADC and the radios by itself, then walks through what needs a meter, a
 jumper or a pair of eyes.
 

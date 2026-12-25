@@ -1,0 +1,78 @@
+# Tests the box's code, builds the firmware and the Windows tool, and attaches them to a release
+# named after the firmware's version. A push that does not change the version replaces the files
+# on that version's release.
+name: Tool and firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ["firmware/**", "tool/**", "run_tests.py", ".github/workflows/tool.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true          # the app: its log viewer goes into the firmware
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r tool/requirements.txt
+      - run: python run_tests.py --quick
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio pyinstaller==6.16.0 -r tool/requirements.txt
+      - name: Firmware
+        run: pio run -d firmware
+      - name: Windows tool
+        run: python tool/build.py
+      - name: The exe starts, and carries the firmware just built
+        run: |
+          version=$(python -c "import re; s = open('firmware/src/main.cpp').read(); print('.'.join(re.search(r'#define FW_%s_ (\d+)' % k, s).group(1) for k in ('MAJOR', 'MINOR')))")
+          echo "version=$version" >> "$GITHUB_ENV"
+          tool/dist/16M-Box-Tool.exe test --list
+          cd tool && python -c "import sys; from boxtool.firmware import Firmware; v = Firmware().version; print('packed', v); sys.exit(v != '$version')"
+      - name: Files
+        run: |
+          mkdir out
+          cp tool/dist/16M-Box-Tool.exe out/
+          cp firmware/.pio/build/box/firmware.bin "out/16M-Box-firmware-$version.bin"
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 16M-Box-${{ env.version }}
+          path: out/
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Firmware $version and the Windows tool that carries it, built from $GITHUB_SHA.
+
+          16M-Box-Tool.exe flashes a new box through J5 and bench-tests it. The .bin is for updating a box over its own wifi page. The exe is not signed: Windows may say it does not know it (More info, Run anyway)."
+          if gh release view "v$version" > /dev/null 2>&1; then
+            gh release upload "v$version" out/* --clobber
+            gh release edit "v$version" --notes "$notes"
+          else
+            gh release create "v$version" out/* --title "Box firmware $version" --notes "$notes" --target "$GITHUB_SHA"
+          fi

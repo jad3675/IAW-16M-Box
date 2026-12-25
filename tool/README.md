@@ -9,6 +9,11 @@ double-click `16M-Box-Tool.exe` for the window, or give it a command in a termin
     16M-Box-Tool test  --list
     16M-Box-Tool log   [--port COM5]
 
+Get it from the repo's [Releases](https://github.com/jad3675/IAW-16M-Box/releases): each one is named
+for the firmware version the exe carries, and has that firmware as a `.bin` beside it for updating
+over wifi. GitHub builds both on every push that touches the firmware or the tool, after the tests pass
+(`.github/workflows/tool.yml`).
+
 The exe is not signed, so Windows may say it does not know it: More info, Run anyway.
 
 ## Wiring
