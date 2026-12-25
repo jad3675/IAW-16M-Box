@@ -108,8 +108,37 @@ AiM, if fitted:
 | U4 `T1OUT` (RS-232 side) | The logger's RS-232 receive wire |
 | U4 `GND` | Ground, and the logger's ground |
 
-Which wire of the AiM harness is its RS-232 receive is in AiM's own pin-out for your logger; it
-has not been looked up here.
+On the rev B board the same two connections are the `AiM` and `GND` screws of J4.
+
+### The Solo DL's harness
+
+Use AiM's CAN/RS232 harness, V02569080 (2 m) or V02569020 (4 m), not the OBDII one. From
+[AiM's drawing of it](https://www.aim-sportline.com/download/doc/eng/solo/V02569080+V02569020_CavoAlimEst+CAN+RS232_SoloDL_100_eng.pdf):
+
+| Pin, 7-pin Binder 712 | Signal | Loose wire |
+|---|---|---|
+| 1 | CAN+ | White |
+| 2 | CAN- | Blue |
+| 3 | External power | Red |
+| 4 | RS232TX | Blue |
+| 5 | RS232RX | White |
+| 6 | K-line | Not brought out |
+| 7 | Ground | Black |
+
+There are two white and two blue wires, so go by the tags. The box does not power the logger: red
+needs its own 12 V feed.
+
+AiM changed what its tags mean.
+[Its EcuMaster guide](https://support.aimshop.com/downloads/ecu/ecumaster/EcuMaster_EMU+EMUBlack_RS232_101_eng.pdf)
+sends the ECU's transmit, which here is the box's, to:
+
+- `RS232RX` on older products. By its tags the original Solo DL is one: white, pin 5.
+- `ECU RS232 TX` on newer ones, such as the Solo 2 DL.
+
+That is read from the documents and has not been tried on a logger, so **check with a meter before
+connecting**. With the logger on and the box disconnected, measure each of the two RS-232 wires to
+ground. The logger's output normally rests at about -5 V or lower; its input sits near 0 V. The box
+goes to the one near 0 V. If neither wire shows a negative voltage, the test has not settled it.
 
 ## The 3-pin plug
 
