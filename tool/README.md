@@ -69,3 +69,16 @@ On Windows, after `pio run` in `../firmware`:
 The code here is MIT like the rest of the repo. The exe also contains Espressif's
 [esptool](https://github.com/espressif/esptool), which is GPL 2 or later, so the exe as a whole is
 passed on under those terms.
+
+## New firmware into an existing exe
+
+`build.py` needs Windows. To put a new firmware build inside an exe that already exists, on any
+computer with Python:
+
+```
+python repack.py dist/16M-Box-Tool.exe new.exe
+```
+
+It takes the four files from `tool/firmware/` (or a folder given as a third argument), copies
+everything else in the exe through untouched, and checks its own result by reading it back. Use
+it only when the program's own Python code has not changed since the exe was built.
