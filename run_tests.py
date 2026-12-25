@@ -35,7 +35,8 @@ def engine():
 def main():
     results = [engine(),
                run("wifi pages", "node", "firmware/web/page.test.js", M16_APP=str(APP)),
-               run("Windows tool", sys.executable, "-m", "unittest", cwd=HERE / "tool")]
+               run("Windows tool", sys.executable, "-m", "unittest", cwd=HERE / "tool"),
+               run("browser tool", "node", "tool/web/test/bench.test.js")]
     if "--quick" not in sys.argv:
         if not (APP / "gradlew").exists():
             print("\nThe app is not at %s. Run: git submodule update --init" % APP)

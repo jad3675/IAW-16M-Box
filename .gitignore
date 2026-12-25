@@ -12,3 +12,6 @@ keystore.properties
 
 # wifi pages as packed into the firmware
 firmware/web/built/
+
+# the firmware as gathered beside the browser tool
+tool/web/firmware/

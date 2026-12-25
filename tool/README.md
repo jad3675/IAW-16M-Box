@@ -61,6 +61,30 @@ Everything said both ways is timed and saved as it happens, whether or not anyth
 `%LOCALAPPDATA%\16M Box Tool\logs`. Find the log file opens the folder. The last 50 are kept. The
 window leaves out the repeated questions of the LED, button and wideband steps; the file has them.
 
+## The same job in a browser
+
+`web/` is this tool again as a page for Chrome or Edge, which can reach a serial port. Nothing to
+install. The copy people use is at <https://garage.perpetual-obsolescence.tech/16m/box/tool/>.
+
+It flashes with Espressif's [esptool-js](https://github.com/espressif/esptool-js) (Apache 2.0, in
+`web/vendor/`), through the chip's own loader in ROM and not esptool's helper program, at 115200 baud:
+about two and a half minutes. "Clear the box's settings" writes over the settings area; it does not
+erase the whole chip as the exe's option does. The checks are `checks.py` again in `web/bench.js`,
+and take 4 or 16 MB of flash, so rev C passes.
+
+```
+python web/gather.py                      # after pio run and build.py's gathering: firmware beside the page
+cd web && python -m http.server           # then http://localhost:8000
+node web/test/bench.test.js               # the checks against a pretend box; run_tests.py runs this
+node web/test/page.test.cjs               # the page in Chrome: a pretend box, then flashing an emulated ESP32
+python web/publish.py ../../IAW-16M-Site  # copy the page and firmware into the site repo
+```
+
+The page test needs Playwright, Chrome and Espressif's QEMU; its header says where it looks. The
+emulator has no radio, so the real firmware stops there once it starts Bluetooth: the flashing is
+tested to the firmware's first line, and the checks only against the pretend box. **Not yet run
+against a real board.**
+
 ## Building the exe
 
 On Windows, after `pio run` in `../firmware`:

@@ -1,0 +1,25 @@
+/* The flash-and-test page. Uses the garage site's colours when it is there, and its own when it is not. */
+#boxtool { --bt-ink: var(--ink, #14171a); --bt-ink2: var(--ink-2, #57606a); --bt-rule: var(--rule, #d3d8dd); --bt-red: var(--needle, #d2201f);
+  --bt-good: var(--known, #1c7c3a); --bt-face: var(--face, #fff); --bt-bench: var(--bench, #eef0f2); }
+#boxtool button.btn { font: inherit; font-weight: 600; background: var(--bt-face); color: var(--bt-ink); cursor: pointer; }
+#boxtool button.btn.main { background: var(--bt-red); color: var(--needle-ink, #fff); }
+#boxtool button.btn:disabled { opacity: 0.45; cursor: default; }
+#boxtool button.btn:not(:disabled):hover { background: var(--bt-ink); border-color: var(--bt-ink); color: var(--bt-face); }
+.bt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.8rem 0; }
+.bt-row progress { flex: 1 1 12rem; height: 1rem; accent-color: var(--bt-red); }
+.bt-port { color: var(--bt-ink2); }
+.bt-stop, .bt-say { border-left: 6px solid var(--bt-red); padding: 0.6rem 0 0.6rem 1rem; margin: 1.2rem 0; max-width: 46rem; }
+.bt-say strong { display: block; font-size: 1.2rem; }
+.bt-say p { white-space: pre-line; margin: 0.4rem 0; }
+.bt-say .bt-now { font-weight: 600; min-height: 1.5em; }
+.bt-answers { display: flex; gap: 0.6rem; margin: 0.6rem 0; }
+.bt-checks td:first-child { width: 2rem; }
+.bt-checks label { cursor: pointer; }
+.bt-how { color: var(--bt-ink2); white-space: nowrap; }
+.bt-outcome { font-weight: 600; white-space: nowrap; }
+.bt-outcome[data-outcome="pass"] { color: var(--bt-good); }
+.bt-outcome[data-outcome="FAIL"] { color: var(--bt-red); }
+.bt-outcome[data-outcome="skipped"], .bt-outcome[data-outcome="not run"] { color: var(--bt-ink2); }
+.bt-verdict { font-weight: 600; }
+.bt-log { background: var(--bt-bench); border: 1px solid var(--bt-rule); padding: 0.8rem; max-height: 22rem; overflow: auto; font: 0.85rem/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#boxtool input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--bt-red); vertical-align: -0.15rem; }
