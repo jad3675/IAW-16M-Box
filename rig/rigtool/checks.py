@@ -48,6 +48,7 @@ CHECKS = [
     Check("noise", "Dead line not taken for an ECU", "noise"),
     Check("lambda", "Wideband 1 reaches the logger", "lambda_live"),
     Check("volts", "Wideband inputs read true", "wideband_volts", box=True),
+    Check("aimout", "AiM output, test pattern", "aim_pattern", box=True),
     Check("cold", "Box and ECU powered together", "cold_start", person=True),
     Check("phone", "A test from the phone reaches the ECU", "phone_test", person=True),
 ]
@@ -150,6 +151,8 @@ class Bench:
         self.rig.set(turning=True, **VECTORS[0][1])
         self.rig.key("off")
         self.wait(0.5)
+        if not self.rig.ecu()["line"]:
+            return SKIP, "the rig is not on the box's K line"
         self.rig.clear()
         self.rig.key("on")
         found, took = self.until(self.polling, FIND_SECONDS)
@@ -214,20 +217,25 @@ class Bench:
             pins = self.rig.link.ask("@lines")
             return FAIL, ("nothing from the AiM terminal in 5 s (the rig's pin reads %s). Check the wire, and that the rig is set for "
                           "how it is wired: straight from RS-232 or through a chip (Wiring in the window, or \"wiring\" on the command line)." % pins["aim"])
-        wrong = []
+        wrong, rates = self.stream_faults(a)
+        if wrong:
+            return FAIL, "; ".join(wrong)
+        return PASS, "%d packets in 5 s, every sum good: %s%s" % (a["packets"], ", ".join(rates), ", lambda %d" % a["lambda"].count if a["lambda"].count else "")
+
+    @staticmethod
+    def stream_faults(a, with_lambda=False):
+        """What is wrong with five seconds of the stream, and how many of each channel came."""
+        wrong, rates = [], []
         if a["skipped"]:
             wrong.append("%d bytes that belonged to no packet" % a["skipped"])
         if a["unknown"]:
             wrong.append("%d packets on channels AiM does not list" % a["unknown"])
-        rates = []
-        for name, per_second in (("rpm", 10), ("throttle", 10), ("battery", 5), ("water", 2), ("air", 2)):
+        for name, per_second in (("rpm", 10), ("throttle", 10), ("battery", 5), ("water", 2), ("air", 2)) + ((("lambda", 10),) if with_lambda else ()):
             c, period = a[name], 1000 // per_second
             rates.append("%s %d" % (name, c.count))
             if abs(c.count - per_second * 5) > 2 or c.min_gap < period - 25 or c.max_gap > period + 25:
                 wrong.append("%s: %d in 5 s, %d to %d ms apart (should be %d, %d ms apart)" % (name, c.count, c.min_gap, c.max_gap, per_second * 5, period))
-        if wrong:
-            return FAIL, "; ".join(wrong)
-        return PASS, "%d packets in 5 s, every sum good: %s%s" % (a["packets"], ", ".join(rates), ", lambda %d" % a["lambda"].count if a["lambda"].count else "")
+        return wrong, rates
 
     def values(self):
         why = self.normal()
@@ -332,6 +340,8 @@ class Bench:
         return PASS, "found again %.1f s after key on, by the handshake (gaps %d and %d ms)" % (took, e["g1"], e["g2"])
 
     def noise(self):
+        if not self.rig.ecu()["line"]:
+            return SKIP, "the rig is not on the box's K line"
         self.rig.key("off")
         self.until(lambda: self.rig.aim()["age"] > 1500 or self.rig.aim()["packets"] == 0, 6)
         self.rig.clear()
@@ -411,6 +421,45 @@ class Bench:
         if wrong:
             return FAIL, "; ".join(wrong) + ("" if measured else ". The rig's outputs are only nominal: measure them (Wiring) for a closer test.")
         return PASS, "; ".join(said) + (" (rig outputs as measured)" if measured else " (rig outputs nominal, give or take a tenth)")
+
+    def aim_pattern(self):
+        """No ECU and no K wire: the box is told to send a fixed set of readings, and the rig reads them."""
+        self.rig.fault()
+        self.rig.key("off")
+        try:
+            self.box.bench(True)
+        except LinkError as e:
+            return FAIL, str(e)
+        try:
+            try:
+                self.box.aim_pattern(True)
+            except LinkError as e:
+                if "unknown" in str(e):
+                    return SKIP, "this box's firmware has no AiM test pattern. It came in with 0.10: update the box."
+                raise
+            self.wait(1.0)
+            self.rig.clear()
+            self.wait(5.0)
+            a = self.rig.aim()
+            self.box.aim_pattern(False)
+        finally:
+            try:
+                self.box.bench(False)
+            except LinkError:
+                pass
+            self.rig.key("on")
+        if a["packets"] == 0:
+            pins = self.rig.link.ask("@lines")
+            return FAIL, ("nothing arrived from the AiM terminal in 5 s (the rig's pin reads %s, and should rest at 0). Check J4 lower to the 33 k, "
+                          "the 47 k and the diode to ground, and that it is IO27." % pins["aim"])
+        wrong, rates = self.stream_faults(a, with_lambda=True)
+        for channel, want in scale.PATTERN.items():
+            if a[channel].count and a[channel].value != want:
+                wrong.append("%s reads %s, the pattern says %s" % (channel, scale.aim_words(channel, a[channel].value), scale.aim_words(channel, want)))
+        if wrong:
+            return FAIL, "; ".join(wrong)
+        return PASS, "%d packets in 5 s, every sum good, every value as sent: %s" % (
+            a["packets"], ", ".join(scale.aim_words(k, v) if k != "lambda" else "lambda " + scale.aim_words(k, v) for k, v in scale.PATTERN.items()))
 
     # ---- with somebody there
 

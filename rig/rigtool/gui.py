@@ -14,6 +14,7 @@ from .link import Cancelled, LinkError, ports
 from .session import Session, find
 
 NONE = "(not connected)"
+QUICK = {"box", "volts", "aimout"}       # needs no ECU: three wires for the wideband, two resistors and a diode for AiM
 POLL = re.compile(r" r[<>] @(ecu|aim)\b")
 # name, label, low, high, step, where it starts
 SLIDERS = [
@@ -75,6 +76,8 @@ class Window(Operator):
         self.flash_button.pack(side="left")
         self.test_button = ttk.Button(bar, text="Run the test", command=self.test)
         self.test_button.pack(side="left", padx=4)
+        self.quick_button = ttk.Button(bar, text="Just wideband and AiM", command=lambda: self.test(QUICK))
+        self.quick_button.pack(side="left", padx=(0, 4))
         self.guided = tk.BooleanVar(value=False)
         ttk.Checkbutton(bar, text="with the two checks that need me", variable=self.guided).pack(side="left", padx=4)
         self.hand_button = ttk.Button(bar, text="Drive it by hand", command=self.by_hand)
@@ -276,7 +279,7 @@ class Window(Operator):
 
     def _controls(self, on):
         state = "normal" if on else "disabled"
-        for b in (self.flash_button, self.test_button, self.hand_button, self.find_button, self.wiring_button):
+        for b in (self.flash_button, self.test_button, self.quick_button, self.hand_button, self.find_button, self.wiring_button):
             b.config(state=state)
         self.stop_button.config(state="disabled" if on else "normal")
 
@@ -297,7 +300,7 @@ class Window(Operator):
             self.on_ui(self._say, "Rig firmware %s is on the board" % self.firmware.version, "%s, MAC %s. Wire it up and run the test." % (found["chip"], found["mac"]))
         self._start(work)
 
-    def test(self):
+    def test(self, only=None):
         try:
             rig_port, box_port = self._ports()
         except LinkError as e:
@@ -306,22 +309,22 @@ class Window(Operator):
         for c in CHECKS:
             self.tree.item(c.title, values=("", ""), tags=())
         self.results = []
-        guided = self.guided.get()
+        guided = self.guided.get() and only is None
 
         def work():
             with Session(rig_port, box_port, self.journal, self.stop.is_set) as (rig, box):
                 bench = Bench(rig, self, box, self.firmware.version if self.firmware else None)
                 count = [0]
-                total = sum(guided or not c.person for c in CHECKS)
+                total = sum((guided or not c.person) and (only is None or c.key in only or c.key == "rig") for c in CHECKS)
 
                 def finished(result):
                     count[0] += 1
                     self.results.append(result)
                     self.on_ui(self._row, result)
                     self.on_ui(self.progress.config, {"value": count[0] / total})
-                bench.run(None, guided, started=lambda title: self.on_ui(self._say, title, "Working on it."), finished=finished)
+                bench.run(only, guided, started=lambda title: self.on_ui(self._say, title, "Working on it."), finished=finished)
                 self.rig_info, self.box_info = bench.info, bench.box_info_
-            done = report.complete(self.results)
+            done = report.complete(self.results) if only is None else self.results
             failed = [r.title for r in done if r.outcome == FAIL]
             self.on_ui(self._say, "Result: " + report.verdict(done), ("Failed: " + ", ".join(failed) + ". Click a line to read it in full.") if failed else "")
         self._start(work)

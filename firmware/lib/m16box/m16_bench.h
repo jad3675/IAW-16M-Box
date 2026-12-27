@@ -38,5 +38,23 @@ inline Echo echo(Port& port, Baud baud) {
     return e;
 }
 
+/**
+ * Readings for the AiM output to carry on a bench, with no ECU to supply any: 3000 rpm, throttle
+ * count 100, 80 C water, 23 C air, 13.9 V, lambda 1.000. Whatever reads the stream knows to
+ * expect exactly these, so a wrong wire, a dead driver or a wrong scaling all show.
+ */
+inline Snapshot aimPattern() {
+    Snapshot s;
+    s.polling = true;
+    s.revWord = 5000;
+    s.tps = 100;
+    s.water = 135;
+    s.air = 78;
+    s.battery = 222;
+    s.analogValid = 1;
+    s.lambda1000[0] = 1000;
+    return s;
+}
+
 }  // namespace bench
 }  // namespace m16

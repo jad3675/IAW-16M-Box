@@ -68,6 +68,10 @@ def aim_expected(raw):
     }
 
 
+# What the box's AiM test pattern holds (firmware/lib/m16box/m16_bench.h), and so what a logger must read.
+PATTERN = dict(aim_expected({"rev": 5000, "tps": 100, "water": 135, "air": 78, "battery": 222}), **{"lambda": 1000})
+
+
 def aim_words(name, value):
     """A channel's value as a person would say it."""
     step, unit = AIM_UNITS[name]

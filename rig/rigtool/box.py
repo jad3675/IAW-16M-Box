@@ -36,6 +36,10 @@ class Box:
                 raise LinkError("The box will not go into bench mode: " + said)
             self.link.listen(1.0)
 
+    def aim_pattern(self, on):
+        """In bench mode: the AiM output carries a fixed set of readings, with no ECU needed. Firmware 0.10 on."""
+        self.link.ask("@aim on" if on else "@aim off")
+
     def adc(self):
         f = self.link.ask("@adc")
         return f["found"] == "1", int(f["mv1"]), int(f["mv2"])

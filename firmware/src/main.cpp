@@ -56,7 +56,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 namespace {
 
 #define FW_MAJOR_ 0
-#define FW_MINOR_ 9
+#define FW_MINOR_ 10
 #define TEXT_(x) #x
 #define TEXT(x) TEXT_(x)
 constexpr uint8_t FW_MAJOR = FW_MAJOR_, FW_MINOR = FW_MINOR_;
@@ -391,6 +391,9 @@ void phoneTask(void*) {
 
 // ------------------------------------------------------------- AiM output
 
+// Set from bench mode: the output carries m16_bench.h's fixed readings in place of the ECU's.
+volatile bool aimPattern = false;
+
 void aimTask(void*) {
     uart_config_t cfg = {};
     cfg.baud_rate = 19200;
@@ -407,7 +410,7 @@ void aimTask(void*) {
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(10));
         uint8_t packet[5];
-        if (m16::aim::tick(tick, snapshotNow(), packet)) uart_write_bytes(AIM_UART, packet, sizeof packet);
+        if (m16::aim::tick(tick, aimPattern ? m16::bench::aimPattern() : snapshotNow(), packet)) uart_write_bytes(AIM_UART, packet, sizeof packet);
         tick = uint8_t((tick + 1) % 100);
     }
 }
@@ -745,6 +748,7 @@ void bench() {
     vTaskDelay(pdMS_TO_TICKS(5));
     kline.purge();
     ledSays = 0;
+    aimPattern = false;
     benching = false;
 }
 
@@ -784,6 +788,10 @@ void command(const char* s) {
         benchAsked = false;
         waitFor(6000, [] { return !benching; });
         Serial.println("\n@bench off");
+    } else if (!strcmp(s, "@aim on") || !strcmp(s, "@aim off")) {
+        // the AiM output with no ECU: a fixed set of readings, for something that decodes the stream
+        aimPattern = s[6] == 'n';
+        Serial.printf("\n@aim %s\n", aimPattern ? "on" : "off");
     } else if (!strcmp(s, "@echo")) {
         bool done = run(Job::Echo);
         Serial.printf("\n@echo done=%d a=%u/%u/%u b=%u/%u/%u\n", done, echo1200.back, echo1200.sent, echo1200.wrong, echo7812.back, echo7812.sent, echo7812.wrong);

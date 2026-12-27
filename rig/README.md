@@ -5,8 +5,29 @@ bike: the ECU on the K line, two wideband controllers, and an AiM logger. A prog
 computer drives it, makes the pretend ECU behave and misbehave, and checks what the box does
 about it on the diagnostic line and in its AiM output.
 
-**Not yet run on hardware.** Everything in "What has been tested" below was done on a desk or in
-an emulator. The first time this meets a real box and a real breadboard is yours.
+**On hardware so far:** the wideband check, on a rev B box on 2026-12-27. Everything to do with K
+and AiM has only been run on a desk or in an emulator; see "What has been tested" below.
+
+## The short test: wideband and AiM, no pretend ECU
+
+Most of this rig is the pretend ECU. If all you want to know is that a board's wideband inputs
+and its AiM output work, skip it:
+
+| Wire | Parts |
+|---|---|
+| IO25 to J3 lower (wideband 1), IO26 to J9 lower (wideband 2) | None |
+| ESP32 GND to J8 upper (ground), and to J3 upper and J9 upper (the two returns) | None |
+| J4 lower (AiM) to IO27 | R7 33 k in the wire; R8 47 k and D1 from IO27 to ground, D1's band at IO27 |
+
+Plug the box's J5 adapter into the computer as well, and press **Just wideband and AiM**, or run
+`test --only volts,aimout`. Thirty seconds.
+
+- The wideband half steps five voltages on each input and has the box read them back.
+- The AiM half tells the box to send a fixed set of readings (3000 rpm, 16.9 degrees of throttle,
+  80 and 23 C, 13.87 V, lambda 1.000) and checks that exactly those arrive, at AiM's rates, every
+  checksum good. That proves the output pin, the RS-232 chip, the terminal, the packet format and
+  the scaling. It does not prove that readings from a real ECU get that far; the full test does.
+- It needs box firmware 0.10 or later, where the test pattern came in.
 
 ![Wiring](wiring.svg)
 
@@ -103,6 +124,7 @@ The ports are found by asking each one what it is. `--rig COM5 --box COM7` says 
 | Dead line not taken for an ECU | Answers FFh to every byte, as a floating line reads | Send the logger nothing. |
 | Wideband 1 reaches the logger | Three voltages on wideband 1 | Lambda in the stream, moving with the voltage. Skipped unless wideband 1 is calibrated in the app. |
 | Wideband inputs read true | Five voltages on each input, the two going opposite ways | Read them, through bench mode on J5. Needs J5 plugged in. |
+| AiM output, test pattern | Reads the AiM terminal with the pretend ECU off | Send its fixed test readings when told to over J5. Firmware 0.10 on. |
 | Box and ECU powered together | Comes on when the box does, announces once | Catch the announcement and connect first time. You switch the 12 V. |
 | A test from the phone | Waits for a test command, says it passed | Pass it on. You run it from the app. |
 
@@ -132,8 +154,12 @@ Every run's full conversation with the rig and the box is kept in
   5 ms, counts an 8Eh without answering it, and decodes AiM packets on the AiM port. Flashing a
   blank emulated chip with `rigtool flash` and starting what was written worked too.
 
+**On a real rev B box, 2026-12-27:** "Wideband inputs read true" passed. Input 1 read
+0.932 x + 89 mV and input 2 0.945 x + 55 mV, each straight to 4 mV or better. The slope and offset
+are this ESP32's DAC, which had not been measured with a meter; the straightness is the box's.
+
 Not tested, because an emulator has no pins: the transistor and dividers, which way up the two
-serial pins need to be, the L input, the DAC, and the box's line drivers and RS-232 chip, which
+serial pins need to be, the L input, and the box's line drivers and RS-232 chip, which
 are the things the rig exists to test.
 
 ## Files

@@ -64,7 +64,8 @@ class Small(unittest.TestCase):
         self.assertAlmostEqual(slope, 1.01)
         self.assertAlmostEqual(offset, 8)
         self.assertLess(worst, 1e-6)
-        self.assertEqual(chosen("find, ai"), {"find", "aim"})
+        self.assertEqual(chosen("find, val"), {"find", "values"})
+        self.assertEqual(chosen("aim"), {"aim"})
         self.assertEqual(chosen("l"), {"l"})                      # a whole key wins over the start of others
         with self.assertRaises(LinkError):
             chosen("nope")
@@ -122,7 +123,7 @@ class OnTheDesk(unittest.TestCase):
 
     def test_a_good_box(self):
         bench, log = self.bench()
-        only = None if FULL else {"box", "line", "find", "l", "talk", "aim", "values", "lambda", "volts"}
+        only = None if FULL else {"box", "line", "find", "l", "talk", "aim", "values", "lambda", "volts", "aimout"}
         results = self.run_checks(bench, only)
         for c in CHECKS:
             if c.person or (only and c.key not in only and c.key != "rig"):
@@ -177,6 +178,25 @@ class OnTheDesk(unittest.TestCase):
         self.assertEqual([results[t].outcome for t in self.titled("find", "talk", "tear")], [FAIL, SKIP, SKIP])
         self.assertIn("nothing the ECU understands came from the box", results["Box finds the ECU"].detail)
 
+    def test_wideband_and_aim_with_no_ecu(self):
+        """What the window's short test runs. The K wire is off, so nothing here can lean on the pretend ECU."""
+        bench, _ = self.bench("--deaf")
+        results = self.run_checks(bench, {"box", "volts", "aimout", "find", "noise"})
+        self.assertEqual([results[t].outcome for t in self.titled("box", "volts", "aimout")], [PASS, PASS, PASS])
+        self.assertIn("3000 rpm, 16.9 deg, 13.87 V, 80 C, 23 C, lambda 1.000", results["AiM output, test pattern"].detail)
+        # with no K line the two that need one say so, where "--deaf" leaves the line up and they fail
+        self.assertEqual(results["Box finds the ECU"].outcome, FAIL)
+
+    def test_aim_pattern_faults(self):
+        bench, _ = self.bench("--no-aim")
+        results = self.run_checks(bench, {"aimout"})
+        self.assertEqual(results["AiM output, test pattern"].outcome, FAIL)
+        self.assertIn("nothing arrived from the AiM terminal", results["AiM output, test pattern"].detail)
+        bench, _ = self.bench("--old-box")
+        results = self.run_checks(bench, {"aimout"})
+        self.assertEqual(results["AiM output, test pattern"].outcome, SKIP)
+        self.assertIn("update the box", results["AiM output, test pattern"].detail)
+
     def test_a_report(self):
         bench, _ = self.bench()
         results = bench.run({"box", "find"}, guided=False)
@@ -185,7 +205,7 @@ class OnTheDesk(unittest.TestCase):
             path.write_text(report.text(results, bench.info, bench.box_info_, "1.0"), encoding="utf-8")
             text = path.read_text(encoding="utf-8")
         self.assertIn("16m_rig_DE5C00000002_", path.name)
-        self.assertIn("Box: firmware 0.9, MAC DE5C00000002", text)
+        self.assertIn("Box: firmware 0.10, MAC DE5C00000002", text)
         self.assertRegex(text, r"Box finds the ECU +pass")
         self.assertIn("Result: nothing failed", text)
 

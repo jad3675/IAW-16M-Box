@@ -11,6 +11,7 @@
 //   --no-l      the L wire is not connected
 //   --no-aim    the AiM wire is not connected
 //   --deaf      the K wire is not connected
+//   --old-box   the box's firmware is from before 0.10, with no AiM test pattern
 //
 // Build: c++ -std=c++17 -O2 -pthread -I lib/rig -I ../../firmware/lib/m16box host/rig_desk.cpp ../../firmware/lib/m16box/m16_box.cpp -o rig-desk
 #include <arpa/inet.h>
@@ -32,6 +33,7 @@
 #include <thread>
 
 #include "m16_aim.h"
+#include "m16_bench.h"
 #include "m16_box.h"
 #include "rig_core.h"
 
@@ -42,7 +44,7 @@ uint64_t nowUs() {
     return 1000 + uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count());
 }
 
-bool noL = false, noAim = false, deaf = false;
+bool noL = false, noAim = false, deaf = false, oldBox = false;
 
 // ---------------------------------------------------------------- the wire
 
@@ -119,7 +121,7 @@ struct DeskStore : m16::Store {
     void save(const m16::Cal*) override {}
 };
 
-std::atomic<bool> benching{false}, boxConnected{false}, quit{false};
+std::atomic<bool> benching{false}, aimPattern{false}, boxConnected{false}, quit{false};
 
 void boxThread() {
     WirePort port;
@@ -190,16 +192,20 @@ struct DeskBoard : rig::Board {
 void boxCommand(Serial& s, const char* line) {
     char out[200];
     if (!strcmp(line, "@info")) {
-        s.line("@info version=0.9 slot=app0 trial=0 setup=1 mac=DE5C00000002 flash=4194304 rev=301 reset=1 heap=180000 state=3 name=16M Box DESK");
+        s.line(oldBox ? "@info version=0.9 slot=app0 trial=0 setup=1 mac=DE5C00000002 flash=4194304 rev=301 reset=1 heap=180000 state=3 name=16M Box DESK" : "@info version=0.10 slot=app0 trial=0 setup=1 mac=DE5C00000002 flash=4194304 rev=301 reset=1 heap=180000 state=3 name=16M Box DESK");
     } else if (!strcmp(line, "@bench on")) {
         if (boxConnected) { s.line("@bench refused an ECU is answering"); return; }
         benching = true;
         s.line("@bench on");
     } else if (!strcmp(line, "@bench off")) {
+        aimPattern = false;
         benching = false;
         s.line("@bench off");
     } else if (!benching) {
         s.line("@error bench is off");
+    } else if (!oldBox && (!strcmp(line, "@aim on") || !strcmp(line, "@aim off"))) {
+        aimPattern = line[6] == 'n';
+        s.line(aimPattern ? "@aim on" : "@aim off");
     } else if (!strcmp(line, "@adc")) {
         // a real input, a little off: 1% high and 8 mV up on the first, dead on for the second
         int mv1 = dacCode[0] * 3300 / 255 * 101 / 100 + 8, mv2 = dacCode[1] * 3300 / 255;
@@ -218,6 +224,7 @@ int main(int argc, char** argv) {
         if (!strcmp(argv[i], "--no-l")) noL = true;
         else if (!strcmp(argv[i], "--no-aim")) noAim = true;
         else if (!strcmp(argv[i], "--deaf")) deaf = true;
+        else if (!strcmp(argv[i], "--old-box")) oldBox = true;
         else if (n < 2) ports[n++] = atoi(argv[i]);
     }
     signal(SIGPIPE, SIG_IGN);
@@ -271,7 +278,9 @@ int main(int argc, char** argv) {
             uint8_t packet[5];
             m16::Snapshot s;
             { std::lock_guard<std::mutex> hold(latestLock); s = latestSnapshot; }
-            if (!benching && !noAim && m16::aim::tick(aimTick, s, packet)) for (uint8_t x : packet) core.aimByte(x);
+            if (aimPattern) s = m16::bench::aimPattern();
+            else if (benching) s.polling = false;
+            if (!noAim && m16::aim::tick(aimTick, s, packet)) for (uint8_t x : packet) core.aimByte(x);
             aimTick = uint8_t((aimTick + 1) % 100);
         }
         std::this_thread::sleep_for(std::chrono::microseconds(100));
