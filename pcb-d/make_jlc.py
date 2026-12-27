@@ -25,7 +25,7 @@ LOOK = ("USB_C_Receptacle_HRO_TYPE-C-31-M-12", "Quectel_L76", "LGA-14_3x2.5mm_P0
 ROT_FIX = CHECKED | GUESSED | SEEN
 
 
-LCSC_NAME = {"C2997453": "8-way sealed header K776280WR-08-PTSNB", "C2997458": "14-way sealed header K776280WR-14-PTSNB",
+LCSC_NAME = {"C5138057": "8-way sealed header K776280WR-08-PTSNW", "C5138059": "14-way sealed header K776280WR-14-PTSNW",
              "C318884": "Tact switch", "C585350": "microSD slot"}
 
 
