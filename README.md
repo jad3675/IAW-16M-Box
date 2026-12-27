@@ -194,6 +194,7 @@ the project selects.
 | `firmware/web/` | The wifi pages. `m16.js` is the page's half of the link and the meanings, `app.js` the drawing, `pack.py` compresses them and the app's log viewer into the firmware, and `node web/sim.js` serves the page on a desk with a pretend ECU behind the real engine. |
 | `firmware/host/host_main.cpp` | The engine built for a desk, for the tests above. |
 | `tool/` | The flashing and bench-test program, a Python package, and `build.py` that packs it into an exe. |
+| `rig/` | [A test rig](rig/README.md): a second ESP32 on a breadboard that plays ECU, wideband controllers and AiM logger to a box, and the program that drives it. |
 | `case/` | The printed case: STLs, the model they came from, and how it goes together. |
 | `docs/` | Hardware, link, wiring diagram, enclosure, and [the plan for rev C](docs/rev-c.md). `docs/make_wiring.py` redraws the diagram. |
 | `app/` | The [16M Diag](https://github.com/jad3675/IAW-16M-Diag) app at a fixed commit, as a git submodule. The tests use it, and the build takes the log viewer and chip reader from it. |

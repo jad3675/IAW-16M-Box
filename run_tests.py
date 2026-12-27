@@ -1,4 +1,4 @@
-"""Every test that needs no hardware: python run_tests.py [--quick]"""
+"""Every test that needs no hardware: python run_tests.py [--quick] [--full-rig]"""
 import os
 import shutil
 import subprocess
@@ -32,8 +32,25 @@ def engine():
             and run("engine: selftest", exe, "--selftest"))
 
 
+def rig():
+    """The breadboard test rig: its ECU against the box's engine in simulated time, then its control
+    program against the two of them on a pretend wire in real time. All of it with --full-rig, which
+    takes about four minutes; otherwise the shorter half."""
+    compiler = next((c for c in (os.environ.get("CXX"), "c++", "g++", "clang++") if c and shutil.which(c)), None)
+    if not compiler or WINDOWS:          # rig-desk speaks through POSIX sockets
+        print("\n== rig\n-- rig: skipped, %s" % ("it is built for Linux and macOS" if WINDOWS else "no C++ compiler on the path"))
+        return not WINDOWS
+    fw = HERE / "rig" / "firmware"
+    common = ["-std=c++17", "-O2", "-Wall", "-pthread", "-I", "lib/rig", "-I", "../../firmware/lib/m16box", "../../firmware/lib/m16box/m16_box.cpp"]
+    return (run("rig: build", compiler, *common, "host/rig_host.cpp", "-o", "rig-host", cwd=fw)
+            and run("rig: its ECU against the box's engine", fw / "rig-host")
+            and run("rig: build the desk bench", compiler, *common, "host/rig_desk.cpp", "-o", "rig-desk", cwd=fw)
+            and run("rig: control program", sys.executable, "-m", "unittest", cwd=HERE / "rig", RIG_DESK=str(fw / "rig-desk"),
+                    M16BOX_HOST=str(HERE / "firmware" / "m16box-host"), RIG_FULL="1" if "--full-rig" in sys.argv else "0"))
+
+
 def main():
-    results = [engine(),
+    results = [engine(), rig(),
                run("wifi pages", "node", "firmware/web/page.test.js", M16_APP=str(APP)),
                run("Windows tool", sys.executable, "-m", "unittest", cwd=HERE / "tool"),
                run("browser tool", "node", "tool/web/test/bench.test.js")]

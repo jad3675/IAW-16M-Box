@@ -15,3 +15,10 @@ firmware/web/built/
 
 # the firmware as gathered beside the browser tool
 tool/web/firmware/
+
+# the test rig: desk builds, and its firmware as gathered for the control program
+rig/firmware/rig-host
+rig/firmware/rig-desk
+rig/firmware-built/
+rig/build/
+rig/dist/
