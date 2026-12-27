@@ -80,13 +80,13 @@ def main(qemu):
                 return dict(pair.split("=", 1) for pair in line.split()[1:] if "=" in pair)
 
             started = read(control, 8.0, lambda got: b"16M test rig, firmware" in got and got.endswith(b"\n"))
-            assert b"16M test rig, firmware 1.0" in started, started[-200:]
+            assert b"16M test rig, firmware 1.1" in started, started[-200:]
             # Just after it starts, the emulated chip sometimes holds a command back until more
             # characters follow. Three that do no harm, then on with it.
             for _ in range(3):
                 control.sendall(b"\n@id\n")
                 read(control, 0.4)
-            assert ask("@id").startswith("@id rig=1.0 "), ask("@id")
+            assert ask("@id").startswith("@id rig=1.1 "), ask("@id")
             assert ask("@nonsense") == "@error unknown"
             assert fields(ask("@lines"))["k"] == "0"            # no pin to read: tell it the line is up
             ask("@line up")
@@ -137,6 +137,14 @@ def main(qemu):
             a = fields(ask("@aim"))
             assert (a["packets"], a["unknown"], a["skipped"]) == ("10", "0", "0"), a
             assert a["c1"].startswith("3004/5/") and a["c45"].startswith("123/5/"), a
+
+            # and the bytes themselves, rubbish included
+            assert ask("@raw on") == "@raw on"
+            read(control, 0.2)
+            aim.sendall(b"\x55" + packet(17, 1800))
+            line = read(control, 1.0, lambda got: b"@r " in got and got.endswith(b"\r\n")).decode()
+            assert line.split()[0] == "@r" and line.split()[2] == "5511A30708C3", line
+            assert ask("@raw off") == "@raw off"
 
             assert ask("@dac 1=120 2=60") == "@dac 1=120 2=60"
             print("emulated rig: starts, announces in %.0f ms, takes the handshake, answers within %.0f ms, decodes AiM. ok" % (took * 1000, slowest * 1000))

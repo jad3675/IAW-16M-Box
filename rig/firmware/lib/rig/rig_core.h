@@ -15,6 +15,7 @@
 //   @ecu                     what the ECU end has seen
 //   @aim                     what the logger end has read
 //   @feed on|off             every AiM packet as it arrives: "@p channel value ms"
+//   @raw on|off              every byte from the AiM terminal as it arrives, packet or not: "@r ms 01A30BB867..."
 //   @clear                   every count back to zero
 //   @line up|pin             take K as powered whatever the pin says (for a pretend board), or go by the pin
 //   @lines                   the three input pins as they are now
@@ -31,7 +32,7 @@
 
 namespace rig {
 
-constexpr int VERSION_MAJOR = 1, VERSION_MINOR = 0;
+constexpr int VERSION_MAJOR = 1, VERSION_MINOR = 1;
 
 /** What the rest needs of the board it is on. */
 struct Board {
@@ -51,7 +52,7 @@ public:
     Ecu ecu;
     AimRx aim;
     bool kThroughChip = false, aimThroughChip = false;   // as the board was started
-    bool keyAuto = false, feed = false, lineUp = false, lineForced = false;
+    bool keyAuto = false, feed = false, raw = false, lineUp = false, lineForced = false;
     uint32_t framing = 0;
 
     explicit Core(Board& board) : ecu(&Core::said), board_(board) { self_ = this; }
@@ -115,6 +116,7 @@ public:
             lastHandshakes_ = ecu.seen.handshakes;
             lEdgesInHandshake_ = board_.lEdges() - lEdgesAtStart_;
         }
+        if (rawN_ && board_.millis() - rawSinceMs_ >= 25) flushRaw();
     }
 
     /** A byte from the box's AiM terminal. */
@@ -122,6 +124,11 @@ public:
         uint8_t id;
         uint16_t value;
         uint32_t ms = board_.millis();
+        if (raw) {
+            if (rawN_ == 0) rawSinceMs_ = ms;
+            rawBytes_[rawN_++] = b;
+            if (rawN_ == sizeof rawBytes_) flushRaw();
+        }
         if (aim.feed(b, ms, id, value) && feed) {
             char line[40];
             snprintf(line, sizeof line, "@p %u %u %u", id, value, unsigned(ms));
@@ -225,6 +232,10 @@ public:
         } else if (!strcmp(s, "@feed on") || !strcmp(s, "@feed off")) {
             feed = s[7] == 'n';
             snprintf(out, sizeof out, "@feed %s", feed ? "on" : "off");
+        } else if (!strcmp(s, "@raw on") || !strcmp(s, "@raw off")) {
+            raw = s[6] == 'n';
+            rawN_ = 0;
+            snprintf(out, sizeof out, "@raw %s", raw ? "on" : "off");
         } else if (!strcmp(s, "@line pin") || !strcmp(s, "@line up")) {
             lineForced = s[6] == 'u';
             snprintf(out, sizeof out, "@line %s", lineForced ? "up" : "pin");
@@ -255,6 +266,21 @@ public:
     }
 
 private:
+    /** What has come from the AiM terminal since the last line, as hex, stamped with when the first of it arrived. */
+    void flushRaw() {
+        static const char D[] = "0123456789ABCDEF";
+        char out[24 + 2 * sizeof rawBytes_];
+        int at = snprintf(out, sizeof out, "@r %u ", unsigned(rawSinceMs_));
+        for (uint8_t i = 0; i < rawN_; i++) { out[at++] = D[rawBytes_[i] >> 4]; out[at++] = D[rawBytes_[i] & 15]; }
+        out[at] = 0;
+        rawN_ = 0;
+        board_.print(out);
+    }
+
+    uint8_t rawBytes_[20];
+    uint8_t rawN_ = 0;
+    uint32_t rawSinceMs_ = 0;
+
     struct Echo { uint8_t byte; uint64_t until; };
     Board& board_;
     Echo echoes_[8];

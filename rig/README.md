@@ -105,6 +105,23 @@ python -m rigtool wiring --measure                 # the wideband outputs as you
 
 The ports are found by asking each one what it is. `--rig COM5 --box COM7` says so outright.
 
+## Watching the AiM output byte by byte
+
+**Watch the AiM output** in the window (or `python -m rigtool aim --pattern`) shows every byte that
+leaves the box's AiM terminal, as it arrives, and checks it against AiM's own description of the
+format ("AiM ECU protocol", PROT_UART): 19200 baud, 8 bits, no parity, one stop bit; five bytes a
+packet, which are the channel, A3h, the value's high byte, its low byte, and the sum of those four.
+
+The top half lists all fifteen channels in AiM's table, with the last packet seen on each, what it
+reads once scaled AiM's way, how often it came and how often AiM says it should. The six the box
+sends (1 RPM, 17 coolant, 33 battery, 45 throttle, 97 intake air, 105 lambda) go green when the
+channel, the sum and the rate all agree with the table. The bottom half is the raw stream; a byte
+that belongs to no good packet is shown in red and counted, not dropped.
+
+With the box's own port (J5) chosen, the box is asked for its test pattern, so there is something to
+see with no ECU. With "none" chosen for the box, it shows whatever the box is sending by itself.
+This needs rig firmware 1.1: press **Flash the rig** once after updating the tool.
+
 ## The checks
 
 | Check | What the rig does | What the box must do |

@@ -97,7 +97,7 @@ class Link:
                 line = raw.decode("utf-8", "replace").strip("\r\x00 ")
                 if not line:
                     continue
-                if not line.startswith("@p "):          # the packet feed is too much for a log
+                if not line.startswith(("@p ", "@r ")):   # the packet and byte feeds are too much for a log
                     self.log("%s< %s" % (self.who[0], line))
                 if self.heard:
                     self.heard(line)

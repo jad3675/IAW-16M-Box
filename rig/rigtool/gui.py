@@ -82,6 +82,8 @@ class Window(Operator):
         ttk.Checkbutton(bar, text="with the two checks that need me", variable=self.guided).pack(side="left", padx=4)
         self.hand_button = ttk.Button(bar, text="Drive it by hand", command=self.by_hand)
         self.hand_button.pack(side="left", padx=4)
+        self.aim_button = ttk.Button(bar, text="Watch the AiM output", command=self.watch_aim)
+        self.aim_button.pack(side="left", padx=4)
         self.stop_button = ttk.Button(bar, text="Stop", command=self.stop.set, state="disabled")
         self.stop_button.pack(side="left", padx=4)
         ttk.Button(bar, text="Save results", command=self.save).pack(side="left", padx=4)
@@ -279,7 +281,7 @@ class Window(Operator):
 
     def _controls(self, on):
         state = "normal" if on else "disabled"
-        for b in (self.flash_button, self.test_button, self.quick_button, self.hand_button, self.find_button, self.wiring_button):
+        for b in (self.flash_button, self.test_button, self.quick_button, self.hand_button, self.aim_button, self.find_button, self.wiring_button):
             b.config(state=state)
         self.stop_button.config(state="disabled" if on else "normal")
 
@@ -365,6 +367,97 @@ class Window(Operator):
                     self.on_ui(self.reads.config, {"text": "Logger reads:\n" + reads})
                     self.on_ui(self.asks.config, {"text": asks})
                 rig.fault()
+        self._start(work)
+
+    def watch_aim(self):
+        """A window of its own: every byte from the AiM terminal as it arrives, and each channel against AiM's table."""
+        from . import aim
+        try:
+            rig_port, box_port = self._ports()
+        except LinkError as e:
+            self._say(str(e))
+            return
+        pattern = box_port != "none"
+        top = tk.Toplevel(self.root)
+        top.title("AiM output")
+        top.geometry("980x640")
+        top.columnconfigure(0, weight=1)
+        top.rowconfigure(1, weight=1)
+        top.rowconfigure(3, weight=2)
+        head = ttk.Label(top, padding=8, justify="left", wraplength=940, text=(
+            "RS-232, 19200 baud, 8 bits, no parity, 1 stop. Each packet is five bytes: channel, A3, value high, value low, and the sum of those four.\n" +
+            ("The box is being asked, over J5, to send its test pattern." if pattern else
+             "Showing whatever the box sends. With no ECU it sends nothing: choose the box's own port (J5) and it will be asked for its test pattern.")))
+        head.grid(row=0, column=0, sticky="ew")
+        table = ttk.Treeview(top, columns=("name", "last", "reading", "seen", "spec", "words"), height=16)
+        for key, title, width in (("#0", "Ch", 50), ("name", "AiM's name for it", 200), ("last", "Last packet", 130), ("reading", "Reading", 100),
+                                  ("seen", "Seen", 70), ("spec", "AiM says", 70), ("words", "", 330)):
+            table.heading(key, text=title)
+            table.column(key, width=width, stretch=key == "words")
+        table.tag_configure("good", foreground="#1b6e2d")
+        table.tag_configure("bad", foreground="#b00020")
+        table.tag_configure("absent", foreground="#888888")
+        table.grid(row=1, column=0, sticky="nsew", padx=8)
+        for channel, spec in aim.CHANNELS.items():
+            table.insert("", "end", iid=str(channel), text=str(channel), values=(spec.name, "", "", "", "%d Hz" % spec.hz, ""), tags=("absent",))
+        summary = ttk.Label(top, padding=8, text="Waiting for the first byte.", font=("TkDefaultFont", 10, "bold"))
+        summary.grid(row=2, column=0, sticky="ew")
+        log = tk.Text(top, height=12, wrap="none", state="disabled", font=("TkFixedFont", 9))
+        log.tag_configure("junk", foreground="#b00020")
+        log.grid(row=3, column=0, sticky="nsew", padx=8, pady=(0, 8))
+        alive = [True]
+
+        def closed():
+            alive[0] = False
+            self.stop.set()
+            top.destroy()
+        top.protocol("WM_DELETE_WINDOW", closed)
+
+        def show(rows, words, lines):
+            if not alive[0]:
+                return
+            for channel, name, last, reading, hz, spec_hz, good, said in rows:
+                iid = str(channel)
+                if not table.exists(iid):
+                    table.insert("", "end", iid=iid, text=iid)
+                table.item(iid, values=(name, last, reading, hz, spec_hz, said), tags=("absent" if good is None else "good" if good else "bad",))
+            summary.config(text=words)
+            if lines:
+                log.config(state="normal")
+                for text, junk in lines:
+                    log.insert("end", text + "\n", ("junk",) if junk else ())
+                if int(log.index("end-1c").split(".")[0]) > 1500:
+                    log.delete("1.0", "500.0")
+                log.see("end")
+                log.config(state="disabled")
+
+        def work():
+            with Session(rig_port, box_port, self.journal, self.stop.is_set) as (rig, box):
+                if box:
+                    rig.key("off")              # the box will not take bench commands while an ECU is answering it
+                    box.bench(True)
+                    box.aim_pattern(True)
+                rig.raw_feed(True)
+                self.on_ui(self._say, "Watching the AiM output", "Close its window, or press Stop, when you are done.")
+                monitor, began, kept = aim.Monitor(), None, time.monotonic()
+                try:
+                    while not self.stop.is_set():
+                        rig.link.listen(0.3)
+                        lines = []
+                        for ms, data in rig.take_raw():
+                            began = ms if began is None else began
+                            for kind, some in monitor.feed(data, ms):
+                                lines.append(("%8.3f  %s" % ((ms - began) / 1000, aim.explain(some) if kind == "packet" else
+                                                              some.hex(" ").upper() + "   not part of a packet"), kind != "packet"))
+                        self.on_ui(show, monitor.rows(), monitor.summary(), lines)
+                        if box and time.monotonic() - kept > 30:        # bench mode ends by itself if nothing is said to it
+                            box.aim_pattern(True)
+                            kept = time.monotonic()
+                finally:
+                    try:
+                        rig.raw_feed(False)
+                    except Exception:
+                        pass
         self._start(work)
 
     def wiring(self):

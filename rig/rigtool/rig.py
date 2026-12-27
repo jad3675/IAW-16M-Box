@@ -20,6 +20,7 @@ class Channel:
 class Rig:
     def __init__(self, port, log=lambda line: None, cancelled=lambda: False):
         self.packets = []           # (channel, value, rig's clock in ms), while the feed is on
+        self.raw_chunks = []        # (rig's clock in ms, bytes) from the AiM terminal, while raw is on
         self.events = []
         self.link = Link(port, "rig", log, cancelled, self._heard)
         self.raw = {"rev": 13636, "inj": 1150, "tps": 8, "water": 135, "air": 78, "battery": 222, "advance": 16, "baro": 234, "fgstat": 0x0E}
@@ -38,6 +39,12 @@ class Rig:
             try:
                 c, v, ms = (int(x) for x in line.split()[1:4])
                 self.packets.append((c, v, ms))
+            except ValueError:
+                pass
+        elif line.startswith("@r "):
+            try:
+                _, ms, data = line.split()
+                self.raw_chunks.append((int(ms), bytes.fromhex(data)))
             except ValueError:
                 pass
         elif line.startswith("@ev "):
@@ -82,6 +89,16 @@ class Rig:
         if on:
             self.packets.clear()
         self.link.ask("@feed " + ("on" if on else "off"))
+
+    def raw_feed(self, on):
+        """Every byte from the AiM terminal, good packet or not, into raw_chunks. Rig firmware 1.1 on."""
+        if on:
+            self.raw_chunks.clear()
+        self.link.ask("@raw " + ("on" if on else "off"))
+
+    def take_raw(self):
+        chunks, self.raw_chunks = self.raw_chunks, []
+        return chunks
 
     def set_raw(self, **raw):
         """The ECU's own numbers: rev and inj are 16-bit words, the rest bytes."""

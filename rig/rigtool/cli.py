@@ -115,6 +115,41 @@ def do_watch(args):
             return 0
 
 
+def do_aim(args):
+    """Every byte from the box's AiM terminal as it arrives, and how it stands against AiM's own table."""
+    from . import aim
+    with Session(args.rig, args.box if args.pattern else "none", args.log) as (rig, box):
+        if args.pattern:
+            if not box:
+                raise LinkError("The test pattern is asked for over the box's own port (J5), and that was not found.")
+            rig.key("off")
+            box.bench(True)
+            box.aim_pattern(True)
+            print("The box is sending its test pattern.")
+        rig.raw_feed(True)
+        monitor, began, kept = aim.Monitor(), None, time.monotonic()
+        try:
+            while True:
+                rig.link.listen(0.3)
+                for ms, data in rig.take_raw():
+                    began = ms if began is None else began
+                    for kind, some in monitor.feed(data, ms):
+                        print("%8.3f  %s" % ((ms - began) / 1000, aim.explain(some) if kind == "packet" else some.hex(" ").upper() + "   NOT PART OF A PACKET"))
+                if args.pattern and time.monotonic() - kept > 30:         # bench mode ends by itself if nothing is said to it
+                    box.aim_pattern(True)
+                    kept = time.monotonic()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            rig.raw_feed(False)
+        print("\n%-4s %-28s %-15s %-12s %-8s %-6s %s" % ("Ch", "AiM's name", "Last packet", "Reading", "Seen", "AiM", ""))
+        for ch, name, last, reading, hz, spec_hz, good, words in monitor.rows():
+            if good is not None:
+                print("%-4d %-28s %-15s %-12s %-8s %-6s %s" % (ch, name, last, reading, hz, spec_hz, words))
+        print("\n" + monitor.summary())
+    return 0
+
+
 def do_wiring(args):
     """Tells the rig how its breadboard is built, or records its outputs as measured."""
     with Session(args.rig, "none", args.log) as (rig, _):
@@ -169,12 +204,16 @@ def parser():
     s.set_defaults(run=do_set)
     w = sub.add_parser("watch", help="show what the rig sees, once a second")
     w.set_defaults(run=do_watch)
+    a = sub.add_parser("aim", help="show every byte from the AiM terminal, checked against AiM's table")
+    a.add_argument("--pattern", action="store_true", help="have the box send its test pattern, over its own port (J5)")
+    a.add_argument("--box", help="the box's own serial port; found by itself if left out")
+    a.set_defaults(run=do_aim)
     g = sub.add_parser("wiring", help="how the breadboard is built")
     g.add_argument("--k", choices=("npn", "chip"), help="K through a transistor, or through a line driver chip")
     g.add_argument("--aim", choices=("direct", "chip"), help="AiM straight from RS-232, or through a MAX3232")
     g.add_argument("--measure", action="store_true", help="record the wideband outputs as a meter reads them")
     g.set_defaults(run=do_wiring)
-    for x in (f, t, s, w, g):
+    for x in (f, t, s, w, a, g):
         x.add_argument("--rig", help="the rig's port, COM5 for instance; found by itself if left out")
         x.add_argument("--verbose", action="store_true", help="show the log as well as saving it")
     return p

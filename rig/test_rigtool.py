@@ -13,7 +13,7 @@ import time
 import unittest
 from pathlib import Path
 
-from rigtool import report, scale
+from rigtool import aim, report, scale
 from rigtool.box import Box
 from rigtool.checks import CHECKS, FAIL, NOT_RUN, PASS, SKIP, Bench, Operator, Result, fit
 from rigtool.cli import chosen
@@ -76,6 +76,48 @@ class Small(unittest.TestCase):
         self.assertIn("its own port was not connected", text)
         self.assertIn(NOT_RUN, text)
 
+    def test_aim_reader(self):
+        """Packets are found whatever lies between them, and what lies between is kept, not lost."""
+        reader = aim.Reader()
+        stream = b"\x00\xA3" + aim.packet(1, 3000) + aim.packet(45, 169)[:4] + b"\x00" + aim.packet(17, 1800)
+        found = []
+        for i in range(0, len(stream), 3):                  # in pieces, as a serial port hands them over
+            found += reader.feed(stream[i:i + 3])
+        packets = [some for kind, some in found if kind == "packet"]
+        junk = b"".join(some for kind, some in found if kind == "junk")
+        self.assertEqual(packets, [aim.packet(1, 3000), aim.packet(17, 1800)])
+        self.assertEqual(junk, b"\x00\xA3" + aim.packet(45, 169)[:4] + b"\x00")       # the one with the bad sum, whole
+        self.assertEqual(aim.packet(1, 3000), bytes([0x01, 0xA3, 0x0B, 0xB8, 0x67]))
+        self.assertEqual(aim.explain(aim.packet(17, 1800)), "11 A3 07 08 C3   Engine coolant temperature: 80.0 C")
+        self.assertIn("not in AiM's table", aim.explain(aim.packet(200, 7)))
+
+    def test_aim_against_the_table(self):
+        """The box's own pattern, as its schedule sends it, is all as AiM's table has it; a wrong rate and a made-up channel are not."""
+        self.assertEqual({ch: aim.CHANNELS[ch].hz for ch in scale.AIM.values()}, {1: 10, 17: 2, 33: 5, 45: 10, 97: 2, 105: 10})
+        monitor = aim.Monitor()
+        for tick in range(500):                              # five seconds of 10 ms ticks, the box's schedule
+            ms, slot = tick * 10, tick % 10
+            for channel, name, when in ((1, "rpm", slot == 0), (45, "throttle", slot == 1), (105, "lambda", slot == 2),
+                                        (33, "battery", tick % 20 == 3), (17, "water", tick % 50 == 4), (97, "air", tick % 50 == 5)):
+                if when:
+                    monitor.feed(aim.packet(channel, scale.PATTERN[name]), ms)
+        rows = {r[0]: r for r in monitor.rows()}
+        self.assertEqual(len(rows), len(aim.CHANNELS))
+        self.assertTrue(all(rows[ch][6] for ch in scale.AIM.values()))
+        self.assertEqual(rows[17][2:6], ("11 A3 07 08 C3", "80.0 C", "2.0 Hz", "2 Hz"))
+        self.assertEqual(rows[105][3], "1.000 lambda")
+        self.assertIsNone(rows[5][6])                        # wheel speed: in AiM's table, not sent by the box
+        self.assertIn("All of it as AiM's table has it", monitor.summary())
+
+        wrong = aim.Monitor()
+        for ms in range(0, 3000, 500):
+            wrong.feed(aim.packet(1, 3000) + aim.packet(77, 1), ms)       # rpm twice a second, and a channel AiM has no such
+        rows = {r[0]: r for r in wrong.rows()}
+        self.assertFalse(rows[1][6])
+        self.assertIn("AiM's table says 10", rows[1][7])
+        self.assertFalse(rows[77][6])
+        self.assertIn("Channels not as AiM's table: 1, 77", wrong.summary())
+
     def test_dac_by_the_meter(self):
         rig = Rig.__new__(Rig)
         rig.dac_points = None
@@ -113,7 +155,7 @@ class OnTheDesk(unittest.TestCase):
             the_box = Box("socket://127.0.0.1:%d" % b, log.append)
             self.addCleanup(the_box.close)
         self.ports = ("socket://127.0.0.1:%d" % a, "socket://127.0.0.1:%d" % b)
-        return Bench(rig, Operator(), the_box, expected="1.0"), log
+        return Bench(rig, Operator(), the_box, expected="1.1"), log
 
     def run_checks(self, bench, only):
         return {r.title: r for r in bench.run(only, guided=False)}
@@ -196,6 +238,24 @@ class OnTheDesk(unittest.TestCase):
         results = self.run_checks(bench, {"aimout"})
         self.assertEqual(results["AiM output, test pattern"].outcome, SKIP)
         self.assertIn("update the box", results["AiM output, test pattern"].detail)
+
+    def test_raw_bytes_from_the_aim_terminal(self):
+        """The rig passes on every byte, and they read back as the box's pattern, all as AiM's table has it."""
+        bench, _ = self.bench("--deaf")
+        bench.rig.id()
+        bench.box.bench(True)
+        bench.box.aim_pattern(True)
+        bench.rig.raw_feed(True)
+        bench.rig.link.listen(4.0)
+        bench.rig.raw_feed(False)
+        monitor = aim.Monitor()
+        for ms, data in bench.rig.take_raw():
+            monitor.feed(data, ms)
+        self.assertGreater(monitor.packets, 120)
+        self.assertEqual(monitor.junk, 0)
+        self.assertEqual({ch: c.value for ch, c in monitor.seen.items()}, {scale.AIM[k]: v for k, v in scale.PATTERN.items()})
+        self.assertTrue(all(monitor.verdict(ch)[0] for ch in monitor.seen), monitor.rows())
+        self.assertIn("All of it as AiM's table has it", monitor.summary())
 
     def test_a_report(self):
         bench, _ = self.bench()

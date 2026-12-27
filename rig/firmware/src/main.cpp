@@ -22,7 +22,7 @@
 #define RIG_STR2_(x) #x
 #define RIG_STR_(x) RIG_STR2_(x)
 #define RIG_MAJOR_ 1
-#define RIG_MINOR_ 0
+#define RIG_MINOR_ 1
 static_assert(RIG_MAJOR_ == rig::VERSION_MAJOR && RIG_MINOR_ == rig::VERSION_MINOR, "two places hold the version");
 // The control program finds this in the file to say which version it carries. The start-up line
 // is printed from it, so it is always linked in.
