@@ -66,17 +66,18 @@ tables are printed on the underside of the board.
 The wideband controller's own 12 V does **not** come through the box: the board's input fuse
 holds 0.5 A and a sensor heater draws more than that.
 
-**Which headers, and what mates with them.** The parts list has the white ones, because JLC had
-100 and 15 of those on 2026-12-26 against 3 and 6 of the black. White and black are keyed
-differently, so the plug on the harness has to be the same colour as the header. The footprint is
-the same for every colour.
+**Which headers, and what mates with them.** The parts list has the black ones, the common
+keying. Black and white are keyed differently, so the plug on the harness has to be the same
+colour as the header. The footprint is the same for every colour. JLC's stock of the black ones
+was thin on 2026-12-26 (3 of the 8-way, 6 of the 14-way, against 100 and 15 of the white), so
+check it before a larger order.
 
 | | Header on the board | Plug for the harness | |
 |---|---|---|---|
-| 8-way, white | K776280WR-08-PTSNW, C5138057 | K776280H-08-PTW, C5147619 | on the parts list |
-| 14-way, white | K776280WR-14-PTSNW, C5138059 | K776280H-14-PTW, C5138060 | on the parts list |
-| 8-way, black | K776280WR-08-PTSNB, C2997453 | K776280H-08-PTB, C2997459 | to use these, change the two numbers in `design.py` |
-| 14-way, black | K776280WR-14-PTSNB, C2997458 | K776280H-14-PTB, C2997463 | |
+| 8-way, black | K776280WR-08-PTSNB, C2997453 | K776280H-08-PTB, C2997459 | on the parts list |
+| 14-way, black | K776280WR-14-PTSNB, C2997458 | K776280H-14-PTB, C2997463 | on the parts list |
+| 8-way, white | K776280WR-08-PTSNW, C5138057 | K776280H-08-PTW, C5147619 | to use these, change the two numbers in `design.py` |
+| 14-way, white | K776280WR-14-PTSNW, C5138059 | K776280H-14-PTW, C5138060 | |
 | Crimp terminal | | K776280T-PSN, C2997465 | 22 per box |
 
 JLC only sells parts as part of an assembled board. The plugs and terminals come from LCSC,
@@ -148,8 +149,8 @@ fuse when hot. See [../pcb-c/README.md](../pcb-c/README.md). New in rev D:
   in the tail, not beside the engine.
 - **The seal to the case.** Each header has a flange with four screw holes that goes against a
   panel. XKB's drawing does not show a gasket on it. The case has to make that seal.
-- **Stock.** 15 of the white 14-way header were listed. That is enough for a few boards, not for
-  a batch.
+- **Stock.** 3 of the black 8-way header and 6 of the black 14-way were listed. That is enough
+  for a couple of boards, not for a batch.
 - **K7805-1000R3's pins.** Taken to be the same as the K7803-1000R3 on rev B (same maker, same
   series, same case): 1 in, 2 ground, 3 out. Its data sheet was not opened.
 - **Placement of the headers by JLC.** They are through-hole parts with their bodies hanging off

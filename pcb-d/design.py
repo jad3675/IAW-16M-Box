@@ -93,8 +93,8 @@ LCSC = {
     ("USB-C", "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"): ("C165948", "HRO TYPE-C-31-M-12"),
     ("U.FL", "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical"): ("C88374", "Hirose U.FL-R-SMT-1(80)"),
     # ---- new in rev D. Found in JLC's catalogue on 2026-12-26.
-    ("BIKE", HDR8): ("C5138057", "XKB K776280WR-08-PTSNW, 8-way sealed header, white (key 2), tin"),
-    ("ACC", HDR14): ("C5138059", "XKB K776280WR-14-PTSNW, 14-way sealed header, white (key 2), tin"),
+    ("BIKE", HDR8): ("C2997453", "XKB K776280WR-08-PTSNB, 8-way sealed header, black (key 1), tin"),
+    ("ACC", HDR14): ("C2997458", "XKB K776280WR-14-PTSNB, 14-way sealed header, black (key 1), tin"),
     ("TJA1051T/3", SOIC8): ("C38695", "NXP TJA1051T/3/1J"),
     ("K7805-1000R3", SIP3): ("C2992391", "YLPTEC K7805-1000R3, 8-36 V in, 5 V 1 A"),
     ("120R", R0805): ("C17437", "UniOhm 0805W8F1200T5E"),
