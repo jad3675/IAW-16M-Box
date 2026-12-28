@@ -49,7 +49,7 @@ if (log) {
   const near = (a, b, eps) => Math.abs(a - b) <= eps;
   check(near(log.t[i], 1.98, 1e-9) && c.rpm[i] === 4601 && c.tps_raw[i] === 100 && near(c.inj_ms[i], 2.3, 1e-9), 'time, engine speed, throttle, injector');
   check(c.water_c[i] === 80 && c.air_c[i] === 23 && near(c.battery_v[i], 13.87, 1e-9) && c.fgstat_hex[i] === 6, 'temperatures, battery, status');
-  check(near(c.gps_kmh[i], 65, 1e-9) && near(c.gps_lat[i], 39.123476, 1e-9) && near(c.gps_lon[i], -84.345678, 1e-9), 'GPS speed and position');
+  check(near(c.gps_kmh[i], 65, 1e-9) && near(c.gps_lat[i], 48.11732, 1e-9) && near(c.gps_lon[i], 11.516666, 1e-9), 'GPS speed and position');
   check(near(c.lambda_1[i], 1, 1e-9) && isNaN(c.lambda_2[i]) && near(c.wb1_v[i], 2.5, 1e-9) && c.gear[i] === 3, 'lambda, wideband volts, gear');
   check(near(c.accel_z[i], 9.8, 1e-9) && isNaN(c.gps_kmh[10]) && isNaN(c.gear[10]), 'acceleration; nothing where the box had nothing');
   const fx = Gear.fixes(log);

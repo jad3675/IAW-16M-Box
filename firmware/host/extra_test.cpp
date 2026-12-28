@@ -188,7 +188,7 @@ static std::vector<ride::Row> shortRide() {
         r.gear = i > 40 ? 3 : 0;
         r.fix.valid = i >= 30;
         r.fixNew = i >= 30 && i % 30 == 0;
-        r.fix.lat1e7 = 391234567 + (i / 30) * 100; r.fix.lon1e7 = -843456789;      // the position only moves with a new fix
+        r.fix.lat1e7 = 481173000 + (i / 30) * 100; r.fix.lon1e7 = 115166667;      // the position only moves with a new fix
         r.fix.kmh100 = uint16_t(6000 + (i / 30) * 250); r.fix.course10 = 2715; r.fix.sats = 11; r.fix.hdop10 = 9; r.fix.altM = 240;
         r.fix.utc = 851721243 + uint32_t(i / 30);
         r.motion.valid = true;
@@ -479,7 +479,7 @@ static void testRows() {
     }
     // one row, every field, by hand
     ride::line(rows[60], a, sizeof a);
-    const char* want = "1.980,4601,100,16.9,2.300,28.0,80,23,747,13.87,06,65.0,70.8,39.123476,-84.345678,0.11,-3.33,9.80,1.000,,2.500,,3,"
+    const char* want = "1.980,4601,100,16.9,2.300,28.0,80,23,747,13.87,06,65.0,70.8,48.117320,11.516666,0.11,-3.33,9.80,1.000,,2.500,,3,"
                        "2026-12-27T21:14:05Z,11,0.9,271.5,240,-1.5,0.0,123.4,1.234,-0.003,4700,5.012,13.87,";
     CHECK(!std::strcmp(a, want), "a full row:\n  got  %s\n  want %s", a, want);
     ride::line(rows[50], a, sizeof a);

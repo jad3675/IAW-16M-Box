@@ -34,7 +34,7 @@ void setup() {
         row.timeMs = i * 33;
         row.ecu.revWord = uint16_t(15000000u / (3000 + i));
         row.fix.valid = true;
-        row.fix.lat1e7 = 391234567 + int32_t(i);
+        row.fix.lat1e7 = 481173000 + int32_t(i);
         ride::pack(row, rec);
         ring.append(rec);
     }
@@ -47,7 +47,7 @@ void setup() {
         while (reader.next(row)) {
             if (back == 0) firstMs = row.timeMs;
             lastMs = row.timeMs;
-            if (row.timeMs != back * 33 || row.fix.lat1e7 != 391234567 + int32_t(back) || row.ecu.revWord != uint16_t(15000000u / (3000 + back))) wrong++;
+            if (row.timeMs != back * 33 || row.fix.lat1e7 != 481173000 + int32_t(back) || row.ecu.revWord != uint16_t(15000000u / (3000 + back))) wrong++;
             back++;
         }
     }
