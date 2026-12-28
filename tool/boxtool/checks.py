@@ -8,6 +8,8 @@ from .link import LinkError
 
 PASS, FAIL, SKIP, NOT_RUN = "pass", "FAIL", "skipped", "not run"
 ADC_SECONDS = 5
+PART_SECONDS = 3     # how long a rev D part is given to answer: the motion chip is looked for every two seconds
+GPS_SECONDS = 10     # the receiver says a handful of sentences a second once it has started
 KEEP_ALIVE = 20      # seconds; the box leaves bench mode after two minutes without a command
 
 
@@ -26,6 +28,7 @@ class Check:
     work: str               # a method of Bench
     args: tuple = ()
     person: bool = True     # needs somebody at the bench
+    rev_d: bool = False     # for a part only a rev D board has: left out of the run on a rev B
 
 
 FIRST = Check("box", "Box answers", "alive", person=False)       # always run: the rest are pointless without it
@@ -35,6 +38,12 @@ CHECKS = [
     Check("echo", "K driver, echo", "echo", person=False),
     Check("levels", "K driver, levels", "follows", person=False),
     Check("radio", "Wifi and Bluetooth", "radio", person=False),
+    Check("spare", "Rev D: spare inputs and supply", "spare", person=False, rev_d=True),
+    Check("motion", "Rev D: motion chip", "motion", person=False, rev_d=True),
+    Check("gps", "Rev D: GPS receiver", "gps", person=False, rev_d=True),
+    Check("can", "Rev D: CAN", "can", person=False, rev_d=True),
+    Check("ridelog", "Rev D: ride log in flash", "ride_log", ("flash",), person=False, rev_d=True),
+    Check("card", "Rev D: card", "ride_log", ("card",), person=False, rev_d=True),
     Check("supplies", "Supplies", "supplies"),
     Check("high", "K and L resting high", "lines_high"),
     Check("low", "K and L pulled low", "lines_low"),
@@ -45,6 +54,7 @@ CHECKS = [
     Check("wb2", "Wideband 2 signal", "wideband", (2, "WB2", 1)),
     Check("wb2-", "Wideband 2 return", "wideband", (2, "WB2-", -1)),
     Check("aim", "AiM output", "aim"),
+    Check("plugbutton", "Rev D: button input", "plug_button", rev_d=True),
     Check("phone", "Wifi seen by a phone", "radio_seen"),
 ]
 
@@ -66,9 +76,17 @@ class Bench:
 
     def alive(self):
         i = self.info = self.link.ask("@info", tries=4)
-        said = "version %s, MAC %s, %d MB flash" % (i["version"], i["mac"], int(i["flash"]) // 1048576)
-        if int(i["flash"]) != 4194304:
-            return FAIL, said + " (should be 4)"
+        # From 0.11 the box says which board it is and what the chip itself gives as its size. Before, only
+        # the size in the image's header, which is 4 MB on every board.
+        board = i.get("board", "B")
+        mb = int(i["flashmb"]) if "flashmb" in i else int(i["flash"]) // 1048576
+        said = "version %s, MAC %s, %d MB flash" % (i["version"], i["mac"], mb)
+        if "board" in i:
+            said += ", a rev %s board" % board
+        if "board" in i and board != "D" and mb == 16:
+            return FAIL, said + ". 16 MB is a rev D's module, but the second ADC (U13) did not answer, so the box takes itself for a rev B"
+        if mb not in ((16,) if board == "D" else (4,) if "board" in i else (4, 16)):
+            return FAIL, said + " (should be %s)" % ("16" if board == "D" else "4")
         if self.expected and i["version"] != self.expected:
             return FAIL, said + ", but this program carries %s. Flash it first." % self.expected
         return PASS, said
@@ -92,6 +110,66 @@ class Bench:
             good, retried, lost, last["good"], last["retried"], last["lost"])
         # Dropping out is a failure. A retry that worked is not, unless there are a lot of them.
         return (FAIL if missing or lost or good < 20 or retried > good // 20 else PASS), said
+
+    # ---- by itself, on a rev D
+
+    def spare(self):
+        s = self.link.ask("@spare")
+        end = time.monotonic() + PART_SECONDS
+        while s["found"] != "1" and time.monotonic() < end:
+            time.sleep(0.2)
+            s = self.link.ask("@spare")
+        if s["found"] != "1":
+            return FAIL, "the second ADC does not answer: U13"
+        rail, supply = int(s["rail5"]), int(s["supply"])
+        said = "inputs %.2f V and %.2f V, thermistor input %s, sensor supply %.2f V, box supply %.2f V" % (
+            int(s["ain1"]) / 1000, int(s["ain2"]) / 1000, "open" if s["ohm"] == "0" else s["ohm"] + " ohm", rail / 1000, supply / 1000)
+        if supply < 8000:
+            return PASS, said + ". On USB alone: the 5 V rail and the supply reading need 12 V on the board to be checked"
+        if not 4750 <= rail <= 5250:
+            return FAIL, said + ". The sensor supply should be 5 V: U12, F3"
+        return PASS, said
+
+    def motion(self):
+        m = self.link.ask("@imu")
+        end = time.monotonic() + PART_SECONDS
+        while m["found"] != "1" and time.monotonic() < end:
+            time.sleep(0.3)
+            m = self.link.ask("@imu")
+        if m["found"] != "1":
+            return FAIL, "no answer from the motion chip: U10"
+        g = [int(m[k]) / 1000 for k in ("ax", "ay", "az")]
+        size = sum(v * v for v in g) ** 0.5
+        said = "%.2f, %.2f, %.2f g, %.2f in all" % (g[0], g[1], g[2], size)
+        return (PASS, said) if 0.85 <= size <= 1.15 else (FAIL, said + ". A board lying still should read 1 g")
+
+    def gps(self):
+        """Sentences, not a fix: indoors there may never be one."""
+        g = self.link.ask("@gps")
+        end = time.monotonic() + GPS_SECONDS
+        while (g["heard"] != "1" or int(g["good"]) < 3) and time.monotonic() < end:
+            time.sleep(0.5)
+            g = self.link.ask("@gps")
+        good, bad = int(g["good"]), int(g["bad"])
+        if good < 3:
+            return FAIL, "nothing heard from the receiver in %d seconds (%d sentences, %d damaged): U9, and its output to pin 39" % (GPS_SECONDS, good, bad)
+        said = "%d sentences, %d damaged; %s" % (good, bad, "a fix, %s satellites" % g["sats"] if g["valid"] == "1" else "no fix, which is usual indoors")
+        return (FAIL, said + ". Too many damaged") if bad * 10 > good else (PASS, said)
+
+    def can(self):
+        c = self.link.ask("@can")
+        if c["on"] != "1":
+            return FAIL, "the CAN controller did not start"
+        return PASS, "listening at %s kbit/s, %s frames heard. The box does not transmit" % (c["kbps"], c["frames"])
+
+    def ride_log(self, where):
+        """A made-up ride of 120 rows written and read back, in the box's flash or on a card."""
+        t = self.link.ask("@log test " + where, seconds=25, tries=1)
+        if t["where"] == "0":
+            return (SKIP, "no card in the slot") if where == "card" else (FAIL, "no room in the flash for rides: is the module the 16 MB one?")
+        if t["back"] != t["rows"]:
+            return FAIL, "wrote %s rows, read %s back" % (t["rows"], t["back"])
+        return PASS, "%s rows written and read back" % t["rows"]
 
     def echo(self):
         e = self.link.ask("@echo", seconds=9, tries=1)
@@ -175,6 +253,15 @@ class Bench:
         answer = self.operator.watch("BOOT button", "Press BOOT (SW2, by the 6-pin header) once.", look)
         return (SKIP, "") if answer is None else (PASS, "press seen")
 
+    def plug_button(self):
+        start = int(self.link.ask("@spare")["presses"])
+
+        def look():
+            b = self.link.ask("@spare")
+            return int(b["presses"]) != start, "down" if b["button"] == "1" else "up"
+        answer = self.operator.watch("Button input", "Join pin 14 of the accessory plug (the button) to pin 5 (ground) for a moment.", look)
+        return (SKIP, "") if answer is None else (PASS, "press seen")
+
     def wideband(self, channel, terminal, sign):
         want = 3300 * sign
 
@@ -235,7 +322,8 @@ class Bench:
             done(Result(check.title, outcome, detail))
 
         step(FIRST)
-        chosen = [c for c in CHECKS if c is not FIRST and (only is None or c.key in only) and (guided or not c.person)]
+        rev_d = self.info.get("board") == "D"
+        chosen = [c for c in CHECKS if c is not FIRST and (only is None or c.key in only) and (guided or not c.person) and (rev_d or not c.rev_d)]
         if not self.info or not chosen:
             return results
         why = self._bench_on()

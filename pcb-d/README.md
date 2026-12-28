@@ -1,6 +1,6 @@
 # Daughter box PCB, rev D
 
-**Drawn, not ordered, not built.** Rev B ([../pcb](../pcb/README.md)) is the board that exists and
+**Ordered on 2026-12-27. Not here yet, so not built or tried.** Rev B ([../pcb](../pcb/README.md)) is the board that exists and
 works. Rev C ([../pcb-c](../pcb-c/README.md)) was drawn and never built; rev D is rev C's circuit
 with the screw terminals replaced by two sealed plugs and three things added: CAN, a 5 V supply,
 and spare inputs. A KiCad 9 project with JLCPCB order files: a 96 x 70 mm four-layer board, parts
@@ -23,7 +23,8 @@ on the top only.
 
 Everything else is rev C's, part for part and on the same processor pins: the K and L drivers,
 both wideband inputs, the AiM output, GPS, motion chip, card slot, USB bridge, fuses, supply
-reading. **Rev B's firmware should still run on it unchanged. That has not been tried.**
+reading. From 0.11 one firmware runs on both boards and uses what a rev D has:
+[../docs/rev-d-firmware.md](../docs/rev-d-firmware.md). **That has not been tried on a board.**
 
 ## The two plugs
 
@@ -154,7 +155,8 @@ fuse when hot. See [../pcb-c/README.md](../pcb-c/README.md). New in rev D:
   series, same case): 1 in, 2 ground, 3 out. Its data sheet was not opened.
 - **Placement of the headers by JLC.** They are through-hole parts with their bodies hanging off
   the board edge. JLC's models for them have never been seen in the placement preview.
-- **CAN, the 5 V rail, the spare inputs, the button:** no firmware for any of it.
+- **The firmware for all of it** (0.11) has only met a desk and an emulator. CAN is listened to,
+  not decoded. See [../docs/rev-d-firmware.md](../docs/rev-d-firmware.md).
 - **The 5 V rail is a switching regulator's.** Nothing has measured how clean it is. The fourth
   ADC channel is there so readings can be taken as a fraction of it.
 - **The layout is a machine's,** as on rev C, apart from the USB socket's tracks and the bike

@@ -31,6 +31,11 @@ of RESET if that did not take.
 ## What the test covers
 
 Tick the checks to run, or double-click one to run it alone. "Not passed yet" ticks what is left.
+
+On a rev D board (firmware 0.11 on) seven more checks appear once the box has answered: spare
+inputs and supply, motion chip, GPS receiver, CAN, the ride log in flash, the card, and the button
+input. On a rev B they are not shown, not run and not in the results. What each wants is in
+[../docs/rev-d-firmware.md](../docs/rev-d-firmware.md#the-bench-test).
 The first always runs. Results stay in the table until another board answers, and Save results
 writes the latest of each with the time it was run.
 

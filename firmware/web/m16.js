@@ -150,14 +150,15 @@
   // ---------------------------------------------------------------- the log, in the app's columns
   const OUT = ['time_s', 'rpm', 'tps_raw', 'tps_deg', 'inj_ms', 'advance_deg', 'water_c', 'air_c', 'baro_mmhg', 'battery_v', 'fgstat_hex', 'rpm_cell', 'tps_cell',
     'gps_kmh', 'rpm_per_kmh', 'gps_lat', 'gps_lon', 'gps_acc_m', 'accel_x', 'accel_y', 'accel_z', 'phone_baro_mmhg', 'mix_screw', 'baro_raw',
-    'lambda_1', 'lambda_2', 'wb1_v', 'wb2_v', 'coil1_dwell_ms', 'coil2_dwell_ms', 'coil1_charge_ms', 'coil2_charge_ms', 'inj_vert_ms'];
+    'lambda_1', 'lambda_2', 'wb1_v', 'wb2_v', 'coil1_dwell_ms', 'coil2_dwell_ms', 'coil1_charge_ms', 'coil2_charge_ms', 'inj_vert_ms', 'gear'];
   const fx = (v, d) => (v === null || v === undefined || isNaN(v) ? '' : v.toFixed(d));
   function row(d, t0, grid) {
     const c = cell(grid, d.rpm, d.tps), k = d.coils;
     return [fx(d.t - t0, 3), d.rpm, d.tps, fx(Scale.deg(d.tps), 1), fx(d.injMs, 3), fx(d.adv, 1), d.water, d.air, d.baro, fx(d.battery, 2), hex2(d.fg), c[0], c[1],
       '', '', '', '', '', '', '', '', '', d.screw ? d.screw.position : '', d.baroRaw,
       fx(d.lambda[0], 3), fx(d.lambda[1], 3), fx(d.wb[0], 3), fx(d.wb[1], 3),
-      k ? fx(k.dwellMs[0], 3) : '', k ? fx(k.dwellMs[1], 3) : '', k ? fx(k.chargeMs[0], 3) : '', k ? fx(k.chargeMs[1], 3) : '', fx(d.injVertMs, 3)].join(',');
+      k ? fx(k.dwellMs[0], 3) : '', k ? fx(k.dwellMs[1], 3) : '', k ? fx(k.chargeMs[0], 3) : '', k ? fx(k.chargeMs[1], 3) : '', fx(d.injVertMs, 3),
+      ''].join(',');      // gear: the page has no road speed to work it out from. The viewer works it out, where a log has GPS.
   }
   function fileName(d) {
     const p = (n) => (n < 10 ? '0' : '') + n;

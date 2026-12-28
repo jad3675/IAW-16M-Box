@@ -6,6 +6,7 @@ import { PretendBox } from "./pretend-box.js";
 
 let ran = 0;
 const test = async (name, body) => {
+  if (process.env.SAY) console.log("... " + name);
   try {
     await body();
     ran++;
@@ -86,6 +87,56 @@ await test("each fault is caught, and only that one", async () => {
   }
 });
 
+await test("a rev D board: its own checks run, each fault is caught, and a rev B is not asked", async () => {
+  const titles = ["Rev D: spare inputs and supply", "Rev D: motion chip", "Rev D: GPS receiver", "Rev D: CAN", "Rev D: ride log in flash", "Rev D: card"];
+  const d = { version: "0.11", board: "D", flash: 16777216 };
+  const on = { guided: false, expected: "0.11" };
+  let { results, by } = await run(new PretendBox(d), on);
+  assert.deepEqual(results.filter((r) => r.title.startsWith("Rev D")).map((r) => r.title), titles);
+  assert.deepEqual(results.filter((r) => r.outcome !== PASS).map((r) => [r.title, r.outcome]), [["Rev D: card", SKIP]], "no card in: nothing to test, nothing wrong");
+  assert.match(by["Box answers"].detail, /16 MB flash, a rev D board/);
+  assert.match(by["Rev D: ride log in flash"].detail, /120 rows written and read back/);
+  ({ by } = await run(new PretendBox({ ...d, logCard: "where=1 rows=120 back=120" }), on));
+  assert.equal(by["Rev D: card"].outcome, PASS);
+  for (const [over, title] of [
+    [{ spare: "found=0 ain1=0 ain2=0 therm=0 ohm=0 rail5=0 supply=13870 button=0" }, titles[0]],
+    [{ spare: "found=1 ain1=12 ain2=-3 therm=3298 ohm=0 rail5=4300 supply=13870 button=0" }, titles[0]],
+    [{ imu: "found=0 ax=0 ay=0 az=0 gx=0 gy=0 gz=0" }, titles[1]],
+    [{ imu: "found=1 ax=12 ay=-40 az=1900 gx=0 gy=1 gz=-2" }, titles[1]],
+    [{ gps: "heard=0 good=0 bad=0 fixes=0 valid=0 age=-1 lat=0 lon=0 kmh100=0 sats=0 hdop10=0 alt=0 utc=0" }, titles[2]],
+    [{ gps: "heard=1 good=42 bad=30 fixes=7 valid=0 age=300 lat=0 lon=0 kmh100=0 sats=0 hdop10=0 alt=0 utc=0" }, titles[2]],
+    [{ can: "on=0 kbps=500 frames=0 last=0" }, titles[3]],
+    [{ logFlash: "where=2 rows=120 back=119" }, titles[4]],
+    [{ logFlash: "where=0 rows=120 back=-1" }, titles[4]],
+    [{ logCard: "where=1 rows=120 back=64" }, titles[5]],
+    [{ flashMb: 4 }, "Box answers"],
+  ]) {
+    ({ results } = await run(new PretendBox({ ...d, ...over }), on));
+    assert.deepEqual(failed(results), [title], JSON.stringify(over));
+  }
+  // on USB alone there is no 5 V rail to judge, and that is said, not failed
+  ({ by } = await run(new PretendBox({ ...d, spare: "found=1 ain1=0 ain2=0 therm=3298 ohm=0 rail5=20 supply=0 button=0" }), { only: ["spare"], expected: "0.11" }));
+  assert.equal(by[titles[0]].outcome, PASS);
+  assert.match(by[titles[0]].detail, /need 12 V/);
+  // a rev D whose second ADC is dead takes itself for a rev B: said plainly
+  ({ by } = await run(new PretendBox({ ...d, board: "B", flashMb: 16 }), on));
+  assert.equal(by["Box answers"].outcome, FAIL);
+  assert.match(by["Box answers"].detail, /second ADC/);
+
+  // a rev B, on old firmware and new: none of it asked, none of it in the results or the report
+  for (const over of [{}, { version: "0.11", board: "B" }]) {
+    const box = new PretendBox(over);
+    ({ results } = await run(box, { guided: false, expected: box.version }));
+    assert.deepEqual(failed(results), []);
+    assert.ok(!results.some((r) => r.title.startsWith("Rev D")) && !box.heard.some((c) => /^@(spare|imu|gps|can|log)/.test(c)), JSON.stringify(over));
+    assert.ok(!complete(results).some((r) => r.title.startsWith("Rev D")), "not listed as not run either");
+  }
+  // the button on the accessory plug, with a person
+  const pressed = new PretendBox(d);
+  ({ by } = await run(pressed, { only: ["plugbutton"], expected: "0.11", operator: person(true, () => { pressed.plugPresses++; }) }));
+  assert.equal(by["Rev D: button input"].outcome, PASS);
+});
+
 await test("rev C's 16 MB module is not a fault", async () => {
   const { by } = await run(new PretendBox({ flash: 16777216 }), { guided: false });
   assert.equal(by["Box answers"].outcome, PASS);
@@ -134,7 +185,7 @@ await test("with a person: yes passes, no fails with where to look, skip skips",
   };
   let box = new PretendBox();
   let { results, by } = await run(box, { operator: person(true, acts(box)) });
-  assert.deepEqual(results.map((r) => r.title), CHECKS.map((c) => c.title));
+  assert.deepEqual(results.map((r) => r.title), CHECKS.filter((c) => !c.revD).map((c) => c.title));
   assert.deepEqual(failed(results), []);
   assert.equal(verdict(complete(results)), "all passed");
   assert.equal(by["Wideband 1 return"].detail, "read -3.29 V");
@@ -149,7 +200,7 @@ await test("with a person: yes passes, no fails with where to look, skip skips",
 
   box = new PretendBox();
   ({ results, by } = await run(box, { operator: person(null) }));
-  assert.deepEqual(results.filter((r) => r.outcome === SKIP).map((r) => r.title), CHECKS.filter((c) => c.person).map((c) => c.title));
+  assert.deepEqual(results.filter((r) => r.outcome === SKIP).map((r) => r.title), CHECKS.filter((c) => c.person && !c.revD).map((c) => c.title));
   assert.equal(by["Wideband 2 signal"].detail, "last read 0.00 V");
   assert.equal(verdict(complete(results)), "nothing failed, 11 not done");
 });

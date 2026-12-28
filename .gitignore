@@ -22,3 +22,5 @@ rig/firmware/rig-desk
 rig/firmware-built/
 rig/build/
 rig/dist/
+extra-test
+extra-test.exe

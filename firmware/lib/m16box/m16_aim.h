@@ -10,6 +10,14 @@ namespace m16 {
 namespace aim {
 
 constexpr uint8_t CH_RPM = 1, CH_WATER = 17, CH_BATTERY = 33, CH_THROTTLE = 45, CH_AIR = 97, CH_LAMBDA = 105;
+constexpr uint8_t CH_SPEED = 5, CH_GEAR = 113;
+
+/** What a board with a GPS receiver can add: road speed, and the gear worked out from it. */
+struct Road {
+    bool speedValid = false;
+    uint16_t kmh10 = 0;         // 0.1 km/h. GPS speed over the ground, in AiM's wheel speed channel: a 916 has no wheel sensor.
+    uint8_t gear = 0;           // 1 to 6, 0 unknown
+};
 
 inline void packet(uint8_t channel, uint16_t value, uint8_t out[5]) {
     out[0] = channel;
@@ -24,8 +32,11 @@ inline void packet(uint8_t channel, uint16_t value, uint8_t out[5]) {
  * in it. Rates as AiM lists them: engine speed, throttle and lambda at 10 Hz, battery at 5,
  * temperatures at 2. Nothing is sent while there is no ECU, so the logger shows the channels as
  * lost and not as frozen. Lambda is channel 1 of the wideband and is left out until it is calibrated.
+ *
+ * Road speed (10 Hz) and gear (5 Hz) go out only while there is one to give, in ticks the six
+ * channels above leave empty, so a box without a GPS receiver sends exactly what it always did.
  */
-inline bool tick(uint8_t t, const Snapshot& s, uint8_t out[5]) {
+inline bool tick(uint8_t t, const Snapshot& s, uint8_t out[5], const Road& road = Road()) {
     if (!s.polling) return false;
     switch (t % 10) {
         case 0: packet(CH_RPM, scale::rpm(s.revWord), out); return true;
@@ -45,6 +56,14 @@ inline bool tick(uint8_t t, const Snapshot& s, uint8_t out[5]) {
         case 5:
             if (t % 50 != 5) return false;
             packet(CH_AIR, uint16_t((scale::tempC(s.air) + 100) * 10), out);
+            return true;
+        case 6:
+            if (!road.speedValid) return false;
+            packet(CH_SPEED, road.kmh10, out);                                                   // 0.1 km/h
+            return true;
+        case 7:
+            if (t % 20 != 7 || road.gear == 0) return false;
+            packet(CH_GEAR, road.gear, out);
             return true;
         default: return false;
     }

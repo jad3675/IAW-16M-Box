@@ -4,12 +4,15 @@
 
 export const PASS = "pass", FAIL = "FAIL", SKIP = "skipped", NOT_RUN = "not run";
 const ADC_SECONDS = 5;
+const PART_SECONDS = 3;     // how long a rev D part is given to answer: the motion chip is looked for every two seconds
+const GPS_SECONDS = 10;     // the receiver says a handful of sentences a second once it has started
 const KEEP_ALIVE = 20;      // seconds; the box leaves bench mode after two minutes without a command
 
 export class LinkError extends Error {}
 export class Cancelled extends Error {}
 
-const check = (key, title, work, args = [], person = true) => ({ key, title, work, args, person });
+// revD: for a part only a rev D board has. Left out of the run, the table and the report on a rev B.
+const check = (key, title, work, args = [], person = true, revD = false) => ({ key, title, work, args, person, revD });
 export const FIRST = check("box", "Box answers", "alive", [], false);   // always run: the rest are pointless without it
 export const CHECKS = [
   FIRST,
@@ -17,6 +20,12 @@ export const CHECKS = [
   check("echo", "K driver, echo", "echo", [], false),
   check("levels", "K driver, levels", "follows", [], false),
   check("radio", "Wifi and Bluetooth", "radio", [], false),
+  check("spare", "Rev D: spare inputs and supply", "spare", [], false, true),
+  check("motion", "Rev D: motion chip", "motion", [], false, true),
+  check("gps", "Rev D: GPS receiver", "gps", [], false, true),
+  check("can", "Rev D: CAN", "can", [], false, true),
+  check("ridelog", "Rev D: ride log in flash", "rideLog", ["flash"], false, true),
+  check("card", "Rev D: card", "rideLog", ["card"], false, true),
   check("supplies", "Supplies", "supplies"),
   check("high", "K and L resting high", "linesHigh"),
   check("low", "K and L pulled low", "linesLow"),
@@ -27,6 +36,7 @@ export const CHECKS = [
   check("wb2", "Wideband 2 signal", "wideband", [2, "WB2", 1]),
   check("wb2-", "Wideband 2 return", "wideband", [2, "WB2-", -1]),
   check("aim", "AiM output", "aim"),
+  check("plugbutton", "Rev D: button input", "plugButton", [], true, true),
   check("phone", "Wifi seen by a phone", "radioSeen"),
 ];
 
@@ -72,9 +82,17 @@ export class Bench {
 
   async alive() {
     const i = this.info = await this.link.ask("@info", { tries: 4 });
-    const mb = Math.floor(Number(i.flash) / 1048576);
-    const said = `version ${i.version}, MAC ${i.mac}, ${mb} MB flash`;
-    if (mb !== 4 && mb !== 16) return [FAIL, said + " (should be 4, or 16 on rev C)"];
+    // From 0.11 the box says which board it is and what the chip itself gives as its size. Before, only
+    // the size in the image's header, which is 4 MB on every board.
+    const board = i.board || "B";
+    const mb = "flashmb" in i ? Number(i.flashmb) : Math.floor(Number(i.flash) / 1048576);
+    let said = `version ${i.version}, MAC ${i.mac}, ${mb} MB flash`;
+    if ("board" in i) said += `, a rev ${board} board`;
+    if ("board" in i && board !== "D" && mb === 16) {
+      return [FAIL, said + ". 16 MB is a rev D's module, but the second ADC (U13) did not answer, so the box takes itself for a rev B"];
+    }
+    const fine = board === "D" ? [16] : "board" in i ? [4] : [4, 16];
+    if (!fine.includes(mb)) return [FAIL, `${said} (should be ${board === "D" ? 16 : 4})`];
     if (this.expected && i.version !== this.expected) return [FAIL, `${said}, but this page carries ${this.expected}. Flash it first.`];
     return [PASS, said];
   }
@@ -187,6 +205,74 @@ export class Bench {
     return answer === null ? [SKIP, ""] : answer ? [PASS, ""] : [FAIL, "D3 or R2"];
   }
 
+  // ---- by itself, on a rev D
+
+  async spare() {
+    let s = await this.link.ask("@spare");
+    for (const end = this.clock.now() + PART_SECONDS; s.found !== "1" && this.clock.now() < end;) {
+      await this.clock.sleep(0.2);
+      s = await this.link.ask("@spare");
+    }
+    if (s.found !== "1") return [FAIL, "the second ADC does not answer: U13"];
+    const rail = Number(s.rail5), supply = Number(s.supply);
+    const said = `inputs ${volts(Number(s.ain1))} and ${volts(Number(s.ain2))}, thermistor input ${s.ohm === "0" ? "open" : s.ohm + " ohm"}, ` +
+      `sensor supply ${volts(rail)}, box supply ${volts(supply)}`;
+    if (supply < 8000) return [PASS, said + ". On USB alone: the 5 V rail and the supply reading need 12 V on the board to be checked"];
+    if (rail < 4750 || rail > 5250) return [FAIL, said + ". The sensor supply should be 5 V: U12, F3"];
+    return [PASS, said];
+  }
+
+  async motion() {
+    let m = await this.link.ask("@imu");
+    for (const end = this.clock.now() + PART_SECONDS; m.found !== "1" && this.clock.now() < end;) {
+      await this.clock.sleep(0.3);
+      m = await this.link.ask("@imu");
+    }
+    if (m.found !== "1") return [FAIL, "no answer from the motion chip: U10"];
+    const g = ["ax", "ay", "az"].map((k) => Number(m[k]) / 1000);
+    const size = Math.hypot(...g);
+    const said = `${g.map((v) => v.toFixed(2)).join(", ")} g, ${size.toFixed(2)} in all`;
+    return size >= 0.85 && size <= 1.15 ? [PASS, said] : [FAIL, said + ". A board lying still should read 1 g"];
+  }
+
+  /** Sentences, not a fix: indoors there may never be one. */
+  async gps() {
+    let g = await this.link.ask("@gps");
+    const end = this.clock.now() + GPS_SECONDS;
+    while ((g.heard !== "1" || Number(g.good) < 3) && this.clock.now() < end) {
+      await this.clock.sleep(0.5);
+      g = await this.link.ask("@gps");
+    }
+    const good = Number(g.good), bad = Number(g.bad);
+    if (good < 3) return [FAIL, `nothing heard from the receiver in ${GPS_SECONDS} seconds (${good} sentences, ${bad} damaged): U9, and its output to pin 39`];
+    const said = `${good} sentences, ${bad} damaged; ${g.valid === "1" ? `a fix, ${g.sats} satellites` : "no fix, which is usual indoors"}`;
+    return bad * 10 > good ? [FAIL, said + ". Too many damaged"] : [PASS, said];
+  }
+
+  async can() {
+    const c = await this.link.ask("@can");
+    if (c.on !== "1") return [FAIL, "the CAN controller did not start"];
+    return [PASS, `listening at ${c.kbps} kbit/s, ${c.frames} frames heard. The box does not transmit`];
+  }
+
+  /** A made-up ride of 120 rows written and read back, in the box's flash or on a card. */
+  async rideLog(where) {
+    const t = await this.link.ask("@log test " + where, { seconds: 25, tries: 1 });
+    if (t.where === "0") return where === "card" ? [SKIP, "no card in the slot"] : [FAIL, "no room in the flash for rides: is the module the 16 MB one?"];
+    if (t.back !== t.rows) return [FAIL, `wrote ${t.rows} rows, read ${t.back} back`];
+    return [PASS, `${t.rows} rows written and read back`];
+  }
+
+  async plugButton() {
+    const start = Number((await this.link.ask("@spare")).presses);
+    const look = async () => {
+      const b = await this.link.ask("@spare");
+      return [Number(b.presses) !== start, b.button === "1" ? "down" : "up"];
+    };
+    const answer = await this.operator.watch("Button input", "Join pin 14 of the accessory plug (the button) to pin 5 (ground) for a moment.", look);
+    return answer === null ? [SKIP, ""] : [PASS, "press seen"];
+  }
+
   async button() {
     const start = Number((await this.link.ask("@button")).presses);
     const look = async () => {
@@ -268,7 +354,8 @@ export class Bench {
     };
 
     await step(FIRST);
-    const chosen = CHECKS.filter((c) => c !== FIRST && (only === null || only.includes(c.key)) && (guided || !c.person));
+    const revD = this.info.board === "D";
+    const chosen = CHECKS.filter((c) => c !== FIRST && (only === null || only.includes(c.key)) && (guided || !c.person) && (revD || !c.revD));
     if (!this.info.version || !chosen.length) return results;
     const why = await this.benchOn();
     if (why) {
@@ -290,14 +377,17 @@ export class Bench {
 
 // ---- one board's results as a text file worth keeping
 
-/** The results in the usual order, with what was not run put in as that. */
+/**
+ * The results in the usual order, with what was not run put in as that. A rev D board's own
+ * checks are only there if they were run: on a rev B they are not missing, there is nothing to check.
+ */
 export function complete(results) {
   const byTitle = new Map(results.map((r) => [r.title, r]));
   const usual = CHECKS.map((c) => {
     const r = byTitle.get(c.title);
     byTitle.delete(c.title);
-    return r || result(c.title, NOT_RUN, "", "");
-  });
+    return r || (c.revD ? null : result(c.title, NOT_RUN, "", ""));
+  }).filter(Boolean);
   return usual.concat([...byTitle.values()]);
 }
 

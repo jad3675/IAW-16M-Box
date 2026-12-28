@@ -79,9 +79,18 @@ jobs:
           notes="Firmware $version and the Windows tool that carries it, built from $GITHUB_SHA.
 
           16M-Box-Tool.exe flashes a new box through J5 and bench-tests it. The .bin is for updating a box over its own wifi page. 16M-Rig-Tool.exe is for the breadboard test rig (rig/README.md): it flashes the rig's ESP32 and tests a box against it. The exes are not signed: Windows may say it does not know them (More info, Run anyway)."
+          # A firmware that has not yet run on a board says so in a file, and is published as a
+          # pre-release: "latest" stays on the one that has.
+          pre=false
+          if [ -f firmware/NOT-YET-ON-A-BOARD.md ]; then
+            pre=true
+            notes="NOT YET ON A BOARD. $(cat firmware/NOT-YET-ON-A-BOARD.md)
+
+          $notes"
+          fi
           if gh release view "v$version" > /dev/null 2>&1; then
             gh release upload "v$version" out/* --clobber
-            gh release edit "v$version" --notes "$notes"
+            gh release edit "v$version" --notes "$notes" --prerelease=$pre
           else
-            gh release create "v$version" out/* --title "Box firmware $version" --notes "$notes" --target "$GITHUB_SHA"
+            gh release create "v$version" out/* --title "Box firmware $version" --notes "$notes" --target "$GITHUB_SHA" --prerelease=$pre
           fi

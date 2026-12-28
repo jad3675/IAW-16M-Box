@@ -5,9 +5,11 @@ from .checks import CHECKS, FAIL, NOT_RUN, SKIP, Result
 
 
 def complete(results):
-    """The results in the usual order, with what was not run put in as that."""
+    """The results in the usual order, with what was not run put in as that. A rev D board's own
+    checks are only there if they were run: on a rev B they are not missing, there is nothing to check."""
     by_title = {r.title: r for r in results}
-    usual = [by_title.pop(c.title, None) or Result(c.title, NOT_RUN, at="") for c in CHECKS]
+    usual = [by_title.pop(c.title, None) or (None if c.rev_d else Result(c.title, NOT_RUN, at="")) for c in CHECKS]
+    usual = [r for r in usual if r]
     return usual + list(by_title.values())
 
 

@@ -33,6 +33,7 @@
 #include "m16_setup.h"
 #include "m16_text.h"
 #include "m16_update.h"
+#include "rev_d.h"
 
 extern const uint8_t indexStart[] asm("_binary_web_built_index_html_gz_start");
 extern const uint8_t indexEnd[] asm("_binary_web_built_index_html_gz_end");
@@ -56,7 +57,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 namespace {
 
 #define FW_MAJOR_ 0
-#define FW_MINOR_ 10
+#define FW_MINOR_ 11
 #define TEXT_(x) #x
 #define TEXT(x) TEXT_(x)
 constexpr uint8_t FW_MAJOR = FW_MAJOR_, FW_MINOR = FW_MINOR_;
@@ -163,44 +164,77 @@ struct Wideband : m16::Analog {
         return valid;
     }
 
-    static bool writeConfig(uint16_t v) {
-        Wire.beginTransmission(ADDRESS);
+    static bool writeConfig(uint16_t v, uint8_t address = ADDRESS) {
+        Wire.beginTransmission(address);
         Wire.write(0x01);
         Wire.write(uint8_t(v >> 8));
         Wire.write(uint8_t(v));
         return Wire.endTransmission() == 0;
     }
-    static bool readRegister(uint8_t reg, uint16_t& v) {
-        Wire.beginTransmission(ADDRESS);
+    static bool readRegister(uint8_t reg, uint16_t& v, uint8_t address = ADDRESS) {
+        Wire.beginTransmission(address);
         Wire.write(reg);
         if (Wire.endTransmission() != 0) return false;
-        if (Wire.requestFrom(ADDRESS, uint8_t(2)) != 2) return false;
+        if (Wire.requestFrom(address, uint8_t(2)) != 2) return false;
         v = uint16_t(Wire.read() << 8);
         v |= uint16_t(Wire.read());
         return true;
     }
 
-    /** One reading of one pair. False if the chip failed to answer, or to finish, at any point. */
-    static bool convert(int ch, int16_t& out) {
-        if (!writeConfig(CONFIG[ch])) return false;
+    /** One conversion, as counts. False if the chip failed to answer, or to finish, at any point. */
+    static bool convertRaw(uint16_t config, int16_t& counts, uint8_t address) {
+        if (!writeConfig(config, address)) return false;
         vTaskDelay(pdMS_TO_TICKS(3));                            // a conversion takes 2.1 ms, 10% either way
         uint16_t cfg = 0, raw = 0;
         for (int tries = 0; tries < 4 && !(cfg & 0x8000); tries++) {
-            if (!readRegister(0x01, cfg)) return false;          // top bit set: finished
+            if (!readRegister(0x01, cfg, address)) return false; // top bit set: finished
             if (!(cfg & 0x8000)) vTaskDelay(1);
         }
-        if (!(cfg & 0x8000) || !readRegister(0x00, raw)) return false;
-        // 125 uV a count at the pin, twice that at the controller: a quarter of a millivolt
-        out = int16_t(int16_t(raw) / 4);
+        if (!(cfg & 0x8000) || !readRegister(0x00, raw, address)) return false;
+        counts = int16_t(raw);
         return true;
     }
 
-    void run() {
+    /** One reading of one pair. */
+    static bool convert(int ch, int16_t& out) {
+        int16_t counts = 0;
+        if (!convertRaw(CONFIG[ch], counts, ADDRESS)) return false;
+        // 125 uV a count at the pin, twice that at the controller: a quarter of a millivolt
+        out = int16_t(counts / 4);
+        return true;
+    }
+
+    // Rev D's second ADS1115, for the spare inputs, on the same two wires. Whether it answers is
+    // also how the firmware knows which board it is on: rev B has nothing at this address.
+    static constexpr uint8_t ADDRESS2 = 0x49;
+    bool second = false;
+
+    /** Starts the bus and looks for the second chip. Before any task that uses either. */
+    bool begin() {
         // 100 kHz, not 400: the board's 10k pull-ups are slow to raise the wires, and both pairs
         // are still read about 100 times a second, against 30 samples a second from the ECU.
         Wire.begin(PIN_SDA, PIN_SCL, 100000);
+        for (int tries = 0; tries < 3 && !second; tries++) {
+            Wire.beginTransmission(ADDRESS2);
+            second = Wire.endTransmission() == 0;
+        }
+        return second;
+    }
+
+    void run() {
         bool said = false;
+        int16_t spare[4] = {0, 0, 0, 0};
+        int spareCh = 0, spareMisses = 0;
         for (;;) {
+            if (second) {                                        // one spare input a turn: each is read about 20 times a second
+                int16_t counts = 0;
+                if (convertRaw(m16::extra::ADC2_CONFIG[spareCh], counts, ADDRESS2)) {
+                    spare[spareCh] = int16_t(m16::extra::adc2Mv(spareCh, counts));
+                    spareMisses = 0;
+                    if (spareCh == 3) revd::spareInputs(spare, true);
+                } else if (++spareMisses == 8) revd::spareInputs(spare, false);
+                spareCh = (spareCh + 1) % 4;
+            }
             bool ok = true;
             for (int ch = 0; ch < 2 && ok; ch++) {
                 int16_t v = 0;
@@ -267,8 +301,19 @@ struct PhoneLink : m16::Link {
         latestSnapshot = s;
         portEXIT_CRITICAL(&latestLock);
         if (pageWatched && s.polling) xQueueSend(toPage, &s, 0);     // full: the page misses a sample
+        revd::sample(s);                                             // rev D's ride log and gear; nothing on rev B
     }
 };
+
+/** A frame that is not the ECU engine's own (rev D's GPS, motion, spare inputs, board), on its way to a phone and the page. */
+void sendExtra(const uint8_t* frame, uint8_t len) {
+    if (len == 0 || len > m16::frame::MAX_LEN) return;
+    Frame f;
+    f.len = len;
+    memcpy(f.data, frame, len);
+    xQueueSend(toPhone, &f, 0);                                      // full: it is let go, the ECU's frames matter more
+    if (linkWatched) xQueueSend(toWeb, &f, 0);
+}
 
 m16::Snapshot snapshotNow() {
     portENTER_CRITICAL(&latestLock);
@@ -395,22 +440,31 @@ void phoneTask(void*) {
 volatile bool aimPattern = false;
 
 void aimTask(void*) {
-    uart_config_t cfg = {};
-    cfg.baud_rate = 19200;
-    cfg.data_bits = UART_DATA_8_BITS;
-    cfg.parity = UART_PARITY_DISABLE;
-    cfg.stop_bits = UART_STOP_BITS_1;
-    cfg.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
-    cfg.source_clk = UART_SCLK_DEFAULT;
-    uart_driver_install(AIM_UART, 256, 0, 0, nullptr, 0);
-    uart_param_config(AIM_UART, &cfg);
-    uart_set_pin(AIM_UART, PIN_AIM_TX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    // On rev B the packets go out of UART1, as they always have. On rev D the GPS receiver has
+    // that UART and rev_d.cpp sends them through the pulse generator, on the same pin.
+    const bool uart = !revd::ownsAim();
+    if (uart) {
+        uart_config_t cfg = {};
+        cfg.baud_rate = 19200;
+        cfg.data_bits = UART_DATA_8_BITS;
+        cfg.parity = UART_PARITY_DISABLE;
+        cfg.stop_bits = UART_STOP_BITS_1;
+        cfg.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+        cfg.source_clk = UART_SCLK_DEFAULT;
+        uart_driver_install(AIM_UART, 256, 0, 0, nullptr, 0);
+        uart_param_config(AIM_UART, &cfg);
+        uart_set_pin(AIM_UART, PIN_AIM_TX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    }
     TickType_t wake = xTaskGetTickCount();
     uint8_t tick = 0;
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(10));
         uint8_t packet[5];
-        if (m16::aim::tick(tick, aimPattern ? m16::bench::aimPattern() : snapshotNow(), packet)) uart_write_bytes(AIM_UART, packet, sizeof packet);
+        // the test pattern is the six channels and nothing else, so what a rig expects of it does not depend on the board
+        bool have = aimPattern ? m16::aim::tick(tick, m16::bench::aimPattern(), packet) : m16::aim::tick(tick, snapshotNow(), packet, revd::road());
+        if (have) {
+            if (uart) uart_write_bytes(AIM_UART, packet, sizeof packet); else revd::aimWrite(packet);
+        }
         tick = uint8_t((tick + 1) % 100);
     }
 }
@@ -659,6 +713,7 @@ void webTask(void*) {
                 else if (request.startsWith("GET /viewer")) sendPage(c, "text/html", viewerStart, viewerEnd);
                 else if (request.startsWith("GET /update ")) sendPage(c, "text/html", updatePageStart, updatePageEnd);
                 else if (request.startsWith("GET /favicon")) sendPlain(c, "404 Not Found", "");
+                else if (revd::http(c, request)) {}          // rides, and a rev D's board and gear settings
                 else sendHome(c);                            // anything mistyped or half remembered ends up at the page
                 c.stop();
             } else {
@@ -766,12 +821,16 @@ void command(const char* s) {
     if (!strcmp(s, "@info")) {
         uint8_t mac[6];
         esp_read_mac(mac, ESP_MAC_WIFI_STA);
-        Serial.printf("\n@info version=%u.%u slot=%s trial=%d setup=%d mac=%02X%02X%02X%02X%02X%02X flash=%u rev=%u reset=%d heap=%u state=%u name=%s\n",
+        char parts[120];
+        revd::board().words(parts, sizeof parts);
+        // the name comes last because it can have spaces in it
+        Serial.printf("\n@info version=%u.%u slot=%s trial=%d setup=%d mac=%02X%02X%02X%02X%02X%02X flash=%u rev=%u reset=%d heap=%u state=%u %s name=%s\n",
                       FW_MAJOR, FW_MINOR, esp_ota_get_running_partition()->label, onTrial, configured, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
                       unsigned(ESP.getFlashChipSize()), unsigned(ESP.getChipRevision()), int(esp_reset_reason()), unsigned(ESP.getFreeHeap()),
-                      unsigned(shownState), boxName);
+                      unsigned(shownState), parts, boxName);
         return;
     }
+    if (revd::command(s, benching)) return;              // what a rev D has: answered with or without bench mode, since they only read
     if (!strcmp(s, "@bench on")) {
         benchUntil = millis() + 120000;
         presses = 0;
@@ -865,6 +924,7 @@ void setup() {
     toPage = xQueueCreate(32, sizeof(m16::Snapshot));
     toWeb = xQueueCreate(96, sizeof(Frame));
     xTaskCreatePinnedToCore(ecuTask, "ecu", 4096, nullptr, 10, nullptr, 1);
+    bool revD = wideband.begin();                    // a second ADC on the bus: this is a rev D
 
     pinMode(PIN_LED, OUTPUT);
     pinMode(PIN_BUTTON, INPUT_PULLUP);
@@ -890,6 +950,8 @@ void setup() {
     if (configured && named.length() > 0 && m16::setup::validName(named.c_str())) snprintf(boxName, sizeof boxName, "%s", named.c_str());
 
     startBluetooth();
+    revd::begin(revD, sendExtra);
+    Serial.printf("Board: rev %c\n", revD ? 'D' : 'B');
     xTaskCreatePinnedToCore(phoneTask, "phone", 4096, nullptr, 2, nullptr, 0);
     xTaskCreatePinnedToCore(widebandTask, "wideband", 3072, nullptr, 3, nullptr, 0);
     xTaskCreatePinnedToCore(aimTask, "aim", 3072, nullptr, 4, nullptr, 0);

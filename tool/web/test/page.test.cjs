@@ -62,8 +62,10 @@ async function pretend(browser, base) {
   await page.evaluate((v) => { window.box.version = v; }, version);
   await page.getByRole("button", { name: "Run the ticked checks" }).click();
   await page.getByText("Result: all passed").first().waitFor({ timeout: 90000 });
-  const outcomes = await page.$$eval(".bt-outcome", (cells) => cells.map((c) => c.textContent));
+  // a rev D board's own checks are in the table but not shown for this box, which is a rev B
+  const outcomes = await page.$$eval(".bt-checks tbody tr", (rows) => rows.filter((r) => r.offsetParent !== null).map((r) => r.querySelector(".bt-outcome").textContent));
   assert.deepEqual(outcomes, Array(16).fill("pass"));
+  assert.equal(await page.$$eval(".bt-checks tbody tr", (rows) => rows.filter((r) => r.offsetParent === null).length), 7, "the seven rev D rows are there, and hidden");
   assert.match(await page.locator(".bt-checks tbody tr").nth(1).innerText(), /readings, 0 retried, 0 lost/);
   const [saved] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save results" }).click()]);
   assert.match(saved.suggestedFilename(), /^16m_box_7CD544B35CF8_\d{8}_\d{4}\.txt$/);

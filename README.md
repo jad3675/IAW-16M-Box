@@ -25,7 +25,8 @@ ridden with, and the list of what is still unknown is [below](#not-yet-known).
 | AiM output, `PROT_UART` | Packets tested against AiM's document; rests at -5 V on the first board; never on a logger |
 | Wifi page and first-run setup | Setup and live readings worked on the bike with firmware 0.5 or 0.6. The full page of 0.7 is tested in a browser against the engine and a pretend ECU, not yet on a board |
 | App: Box button, session through the box, lambda on the Live tab, in logs and by map cell | Tested through the real firmware built for the desktop; the Bluetooth layer itself has never run |
-| Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md). Rev C (GPS, motion, USB-C, 16 MB) is drawn, not ordered: [pcb-c/](pcb-c/README.md). Rev D (rev C with two sealed plugs in place of the terminals, CAN, 5 V and spare inputs) is drawn, not ordered: [pcb-d/](pcb-d/README.md) |
+| Printed circuit board | Rev B, assembled complete by JLCPCB. Arrived 2026-12-22: 5 boards, 2 assembled. [pcb/](pcb/README.md). Rev C (GPS, motion, USB-C, 16 MB) is drawn, not ordered: [pcb-c/](pcb-c/README.md). Rev D (rev C with two sealed plugs in place of the terminals, CAN, 5 V and spare inputs) was ordered on 2026-12-27 and has not arrived: [pcb-d/](pcb-d/README.md) |
+| Firmware for rev D: GPS, motion, card and flash ride log, gear, spare inputs, CAN listening | Written in 0.11, one image for both boards. Sums and formats tested on a desk, the flash code on an emulated chip, the rest compiled only. No rev D board exists yet. [docs/rev-d-firmware.md](docs/rev-d-firmware.md) |
 | K and L lines | Researched: the 1.6M listens on L and answers on K, and diagnostic tools need both connected. The board drives both. [docs/hardware.md](docs/hardware.md#the-l-wire) |
 | Case | Drawn, not yet printed: ASA tray, lid and plug, print files in [case/](case/README.md) |
 | A box on a bench, then on the bike | Both done once. First power-up steps in [docs/hardware.md](docs/hardware.md#rev-b-board-first-power-up) |
@@ -49,6 +50,10 @@ ridden with, and the list of what is still unknown is [below](#not-yet-known).
 - **Will not ask for test mode while the engine is turning.** It reads the ECU's own status first.
 - **Logs wideband voltages and nothing more.** They ride beside each sample. Nothing about them
   goes to the ECU.
+- **Finds out which board it is on.** One image runs on rev B and rev D. On a rev D it reads the
+  GPS receiver, the motion chip, the spare inputs and the supply, works out the gear, listens on
+  CAN without ever transmitting, and records every ride by itself to a card or, without one, to
+  its own flash. On a rev B none of that is started. [docs/rev-d-firmware.md](docs/rev-d-firmware.md)
 
 ### The line guard
 
@@ -201,7 +206,7 @@ the project selects.
 | `run_tests.py` | Every test that needs no hardware. |
 | `pcb/` | KiCad 9 schematic and board, Gerbers, JLCPCB order files, parts list, and the scripts that build them. |
 | `pcb-c/` | The same for rev C: drawn, not ordered or built. [pcb-c/README.md](pcb-c/README.md) |
-| `pcb-d/` | The same for rev D: drawn, not ordered or built. [pcb-d/README.md](pcb-d/README.md) |
+| `pcb-d/` | The same for rev D: ordered, not yet here. [pcb-d/README.md](pcb-d/README.md) |
 
 ## Not yet known
 

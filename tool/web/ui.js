@@ -45,15 +45,22 @@ function start() {
   const rows = new Map();
   const body = el("tbody");
   for (const c of CHECKS) {
-    const tick = el("input", { type: "checkbox", checked: true, disabled: c === FIRST, id: "bt-" + c.key });
+    const tick = el("input", { type: "checkbox", checked: !c.revD, disabled: c === FIRST, id: "bt-" + c.key });
     const outcome = el("td", { className: "bt-outcome" }, ""), detail = el("td", {}, "");
-    rows.set(c.title, { tick, outcome, detail, check: c });
-    body.append(el("tr", {}, el("td", {}, tick), el("th", { scope: "row" }, el("label", { htmlFor: tick.id }, c.title)),
-      el("td", { className: "bt-how" }, c.person ? "with you" : "by itself"), outcome, detail));
+    const tr = el("tr", { hidden: c.revD }, el("td", {}, tick), el("th", { scope: "row" }, el("label", { htmlFor: tick.id }, c.title)),
+      el("td", { className: "bt-how" }, c.person ? "with you" : "by itself"), outcome, detail);
+    rows.set(c.title, { tick, outcome, detail, check: c, tr });
+    body.append(tr);
   }
+  // A rev D board's own checks are shown once such a board has answered, and not before.
+  const showRevD = (yes) => rows.forEach((row) => {
+    if (!row.check.revD || row.tr.hidden === !yes) return;
+    row.tr.hidden = !yes;
+    row.tick.checked = yes;                 // newly shown: ticked like the rest. Hidden: nothing to run.
+  });
   root.append(
     el("h2", {}, "1. Connect"),
-    el("p", {}, "Rev C: a USB-C cable to the board. Rev B: a 3.3 V USB-serial adapter on the programming header, GND to pin 1, " +
+    el("p", {}, "Rev D: a USB-C cable to the board. Rev B: a 3.3 V USB-serial adapter on the programming header, GND to pin 1, " +
       "adapter RX to pin 2, adapter TX to pin 3, its VCC left off, and 12 V on the board's power terminals."),
     el("div", { className: "bt-row" }, choose, portName),
     el("h2", {}, "2. Flash"),
@@ -169,9 +176,11 @@ function start() {
     refresh();
   };
   stopBtn.onclick = () => { stop = true; };
-  all.onclick = () => rows.forEach((r) => { r.tick.checked = true; });
-  alone.onclick = () => rows.forEach((r) => { r.tick.checked = !r.check.person; });
-  left.onclick = () => rows.forEach((r) => { r.tick.checked = r.check === FIRST || (results.get(r.check.title) || {}).outcome !== PASS; });
+  // a row that is not shown (a rev D check, with no rev D board here) is never ticked by these
+  const tickWhere = (want) => rows.forEach((r) => { r.tick.checked = !r.tr.hidden && want(r); });
+  all.onclick = () => tickWhere(() => true);
+  alone.onclick = () => tickWhere((r) => !r.check.person);
+  left.onclick = () => tickWhere((r) => r.check === FIRST || (results.get(r.check.title) || {}).outcome !== PASS);
 
   flashBtn.onclick = () => work(async () => {
     bar.hidden = false;
@@ -197,6 +206,7 @@ function start() {
             rows.forEach((row) => { row.outcome.textContent = ""; row.detail.textContent = ""; delete row.outcome.dataset.outcome; });
           }
           info = bench.info.mac ? bench.info : info;
+          showRevD(info.board === "D");
           results.set(r.title, r);
           show(r);
           if (!rows.has(r.title)) log("!! " + r.title + ": " + r.detail);

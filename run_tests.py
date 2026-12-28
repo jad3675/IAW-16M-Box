@@ -32,6 +32,24 @@ def engine():
             and run("engine: selftest", exe, "--selftest"))
 
 
+def extra():
+    """What a rev D board adds (GPS sentences, gear, ride log, spare inputs, the AiM additions), on a
+    desk; then the gear and the ride file against the log viewer's own JavaScript, if node is here."""
+    compiler = next((c for c in (os.environ.get("CXX"), "c++", "g++", "clang++") if c and shutil.which(c)), None)
+    if not compiler:
+        print("\n== rev D parts\n-- rev D parts: FAILED, no C++ compiler on the path")
+        return False
+    exe = HERE / "firmware" / ("extra-test.exe" if WINDOWS else "extra-test")
+    ok = (run("rev D parts: build", compiler, "-std=c++17", "-O2", "-Wall", "-Wextra", "-I", "lib/m16box", "host/extra_test.cpp", "-o", exe, cwd=HERE / "firmware")
+          and run("rev D parts: desk tests", exe))
+    docs = HERE / "app" / "docs"
+    if not ok or not shutil.which("node") or not (docs / "gear.js").exists():
+        if ok:
+            print("-- rev D parts against the log viewer: skipped, %s" % ("node is not installed" if not shutil.which("node") else "the app submodule is not here"))
+        return ok
+    return run("rev D parts against the log viewer", "node", HERE / "firmware" / "host" / "viewer_check.js", exe, docs)
+
+
 def rig():
     """The breadboard test rig: its ECU against the box's engine in simulated time, then its control
     program against the two of them on a pretend wire in real time. All of it with --full-rig, which
@@ -50,7 +68,7 @@ def rig():
 
 
 def main():
-    results = [engine(), rig(),
+    results = [engine(), extra(), rig(),
                run("wifi pages", "node", "firmware/web/page.test.js", M16_APP=str(APP)),
                run("Windows tool", sys.executable, "-m", "unittest", cwd=HERE / "tool"),
                run("browser tool", "node", "tool/web/test/bench.test.js")]

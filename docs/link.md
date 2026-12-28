@@ -138,6 +138,63 @@ The calibration the box holds, sent in answer to HELLO and SET_CAL. Eight bytes 
 millivolts, lambda × 1000, millivolts, lambda × 1000. All zero means none. The box uses it for the
 wifi page and the AiM stream; lambda is only given between the two voltages, with 25 mV of slack.
 
+### 09 BOARD, 15 bytes
+
+From firmware 0.11, on a rev D board, once a second. What the board has and what it is doing.
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | `09` |
+| 1 | 2 | Parts found, a bit each: 0001 second ADC (this is what makes it a rev D), 0002 motion chip, 0004 GPS receiver heard, 0008 card in, 0010 CAN listening, 0020 room in flash for rides, 0040 a CAN frame heard |
+| 3 | 1 | Flash size, MB |
+| 4 | 1 | Gearbox: 0 learn from riding, 1 916, 2 748, 3 996 |
+| 5 | 2 | Front and rear sprocket teeth |
+| 7 | 1 | Ride log: 0 not recording, 1 to the card, 2 to the box's flash |
+| 8 | 2 | Ride number |
+| 10 | 2 | CAN speed, kbit/s |
+| 12 | 2 | CAN frames heard, low 16 bits |
+| 14 | 1 | Rows the ride log had to drop, up to 255 |
+
+### 0A GPS, 19 bytes
+
+On a rev D, as each fix arrives from the receiver: once a second.
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | `0A` |
+| 1 | 1 | Bit 0: the receiver has a position. Clear: the rest is the last one it had. |
+| 2 | 4 | Latitude, ten-millionths of a degree, signed |
+| 6 | 4 | Longitude, the same |
+| 10 | 2 | Speed, 0.01 km/h |
+| 12 | 2 | Course, 0.1 degree from north |
+| 14 | 1 | Satellites in use |
+| 15 | 1 | HDOP, tenths |
+| 16 | 1 | Gear, 1 to 6, or 0 for not known |
+| 17 | 2 | Height above sea level, metres, signed |
+
+### 0B MOTION, 13 bytes
+
+On a rev D, five times a second. Axes are the chip's own, as it sits on the board.
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | `0B` |
+| 1 | 6 | Acceleration x, y, z, thousandths of g, signed |
+| 7 | 6 | Rotation x, y, z, tenths of a degree a second, signed |
+
+### 0C SPARE, 12 bytes
+
+On a rev D, once a second.
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | `0C` |
+| 1 | 1 | Bit 0: the spare inputs are being read. Bit 1: the button is down. |
+| 2 | 4 | Spare inputs 1 and 2, millivolts at the plug, signed |
+| 6 | 2 | The thermistor pin, millivolts (3.3 V through 4.7 k, the sensor to ground) |
+| 8 | 2 | The 5 V sensor supply, millivolts |
+| 10 | 2 | The box's own supply, millivolts |
+
 ### 06 NAK, 4 bytes
 
 | Offset | Size | |
@@ -162,3 +219,6 @@ One command is taken per sample, so a 16-value read puts a gap of about 70 ms in
 ## Changes
 
 A phone should check the link version in STATUS and ignore frame types it does not know.
+
+Firmware 0.11 adds BOARD, GPS, MOTION and SPARE, sent only by a rev D board. The link version in
+STATUS is unchanged: nothing a phone already reads has moved.

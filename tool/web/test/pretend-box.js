@@ -11,6 +11,12 @@ export class PretendBox {
       benchEndsAfter: 0,                        // leave bench mode by itself after this many commands, once
       wb: [0, 0],                               // millivolts at each wideband input; a test moves them
       noise: true, chunk: 7,                    // log lines between answers; bytes per read, to split lines across reads
+      // From firmware 0.11 the box says which board it is. null: older firmware, which does not. "D": a rev D and its parts.
+      board: null, flashMb: null,
+      spare: "found=1 ain1=12 ain2=-3 therm=3298 ohm=0 rail5=5012 supply=13870 button=0", plugPresses: 0,
+      imu: "found=1 ax=12 ay=-40 az=1003 gx=0 gy=1 gz=-2",
+      gps: "heard=1 good=42 bad=0 fixes=7 valid=0 age=300 lat=0 lon=0 kmh100=0 sats=0 hdop10=0 alt=0 utc=0",
+      can: "on=1 kbps=500 frames=0 last=0", logFlash: "where=2 rows=120 back=120", logCard: "where=0 rows=120 back=-1",
     }, over);
     this.benching = false;
     this.looks = 0;
@@ -66,7 +72,17 @@ export class PretendBox {
     if (this.noise && this.commands % 3 === 0) this.say("[   93s] waiting for the ECU, ECU found 0 time(s)\r\n");
     const answer = (text) => this.say("\r\n" + text + "\r\n");
     if (s === "@info") {
-      return answer(`@info version=${this.version} slot=app0 trial=0 setup=0 mac=${this.mac} flash=${this.flash} rev=301 reset=1 heap=92376 state=1 name=${this.name}`);
+      const d = this.board === "D";
+      const parts = this.board ? ` board=${this.board} flashmb=${this.flashMb ?? (d ? 16 : 4)} adc2=${+d} motion=${+d} gps=${+d} card=0 can=${+d} heard=0 ridelog=${+d}` : "";
+      return answer(`@info version=${this.version} slot=app0 trial=0 setup=0 mac=${this.mac} flash=${this.flash} rev=301 reset=1 heap=92376 state=1${parts} name=${this.name}`);
+    }
+    // what a rev D has: answered with or without bench mode, except the log test
+    if (this.board && s === "@spare") return answer(`@spare ${this.spare} presses=${this.plugPresses}`);
+    if (this.board && s === "@imu") return answer("@imu " + this.imu);
+    if (this.board && s === "@gps") return answer("@gps " + this.gps);
+    if (this.board && s === "@can") return answer("@can " + this.can);
+    if (this.board && (s === "@log test flash" || s === "@log test card")) {
+      return answer(this.benching ? "@log test=1 " + (s.endsWith("flash") ? this.logFlash : this.logCard) : "@error bench is off");
     }
     if (s === "@bench on") {
       this.benching = !this.ecu;
@@ -90,7 +106,7 @@ export class PretendBox {
       this.looks++;
       this.good += 2;
       const found = this.adcFitted && !(this.adcDrops && this.looks % this.adcDrops === 0);
-      return answer(`@adc found=${found ? 1 : 0} mv1=${this.wb[0]} mv2=${this.wb[1]}` + (this.version >= "0.6" ? ` good=${this.adcFitted ? this.good : 0} retried=1 lost=0` : ""));
+      return answer(`@adc found=${found ? 1 : 0} mv1=${this.wb[0]} mv2=${this.wb[1]}` + (Number(this.version.split(".")[1]) >= 6 ? ` good=${this.adcFitted ? this.good : 0} retried=1 lost=0` : ""));
     }
     if (s === "@button") return answer(`@button down=0 presses=${this.presses}`);
     if (s === "@led on" || s === "@led off") {

@@ -108,8 +108,15 @@ class Window(Operator):
 
     def _paint(self):
         """The table as it stands. The first check has no tick to take away: every run starts with it."""
+        place = 0
         for c in CHECKS:
             r = self.results.get(c.title)
+            # a rev D board's own checks are shown once such a board has answered, and not before
+            if c.rev_d and not r and self.info.get("board") != "D":
+                self.table.detach(c.key)
+                continue
+            self.table.move(c.key, "", place)
+            place += 1
             self.table.item(c.key, text=(ON if self.ticked[c.key] else OFF) + c.title,
                             values=(r.outcome, r.detail) if r else ("", ""), tags=(r.outcome,) if r else ())
 
@@ -308,6 +315,7 @@ class Window(Operator):
                     if result.title == FIRST.title:
                         self.on_ui(self._board, bench.info.get("mac"))
                         self.on_ui(self.info.update, dict(bench.info))
+                        self.on_ui(self._paint)
                 results = bench.run(only, started=lambda title: self.on_ui(self._now, title), finished=finished)
             stopped = next((r.detail for r in results if r.title == "Bench mode"), "")
             self.on_ui(self._finished_test, stopped)

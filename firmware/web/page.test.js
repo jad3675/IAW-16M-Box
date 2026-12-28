@@ -82,7 +82,7 @@ const numbers = (s) => s.match(/-?\d+(\.\d+)?/g).map(Number);
   const text = M.OUT.join(',') + '\n' + got.map((d) => M.row(d, got[0].t, M.GRIDS['916'])).join('\n') + '\n';
   const log = L.parse(text);
   assert(log && log.n === 2 && log.cols.rpm[1] === 1000 && log.cols.inj_ms[0] === 2.3 && log.cols.fgstat_hex[0] === 6 && isNaN(log.cols.gps_kmh[0]) && isNaN(log.cols.lambda_1[0]));
-  assert.strictEqual(text.split('\n')[1], '0.000,1000,100,16.9,2.300,16.0,80,23,760,8.25,06,0,8,,,,,,,,,,,234,,,,,,,,,');
+  assert.strictEqual(text.split('\n')[1], '0.000,1000,100,16.9,2.300,16.0,80,23,760,8.25,06,0,8,,,,,,,,,,,234,,,,,,,,,,');
 }
 
 // ---- the page's code, held to what the page has

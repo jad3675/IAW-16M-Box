@@ -30,7 +30,7 @@ def viewer():
     html = swap(html, '<link rel="stylesheet" href="vendor/leaflet/leaflet.css">\n', "")
     html = swap(html, '<link rel="stylesheet" href="viewer.css">', "<style>\n" + css + "</style>")
     html = swap(html, '<script src="vendor/leaflet/leaflet.js"></script>', NO_MAP)
-    for name in ("log.js", "chip.js", "hc11.js", "ecu.js", "viewer.js"):
+    for name in ("log.js", "gear.js", "chip.js", "hc11.js", "ecu.js", "viewer.js"):
         code = (APP / name).read_text(encoding="utf-8")
         if "</script" in code:
             sys.exit(name + " would end its own script tag")

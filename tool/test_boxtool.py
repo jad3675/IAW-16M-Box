@@ -6,7 +6,7 @@ from unittest import mock
 
 from boxtool import report
 from boxtool import checks
-from boxtool.checks import CHECKS, FAIL, NOT_RUN, PASS, Bench, Operator
+from boxtool.checks import SKIP, CHECKS, FAIL, NOT_RUN, PASS, Bench, Operator
 from boxtool.cli import chosen
 from boxtool.firmware import NotFirmware, version_of
 from boxtool.flash import _Ears
@@ -41,6 +41,17 @@ GOOD = {"@info": "@info version=0.5 slot=app0 trial=0 setup=0 mac=A1B2C3D4E5F6 f
         "@radio": "@radio wifi=1 seen=4 best=-50 bluetooth=1 name=My 916"}
 
 
+REV_D = {**GOOD,
+         "@info": "@info version=0.11 slot=app0 trial=0 setup=0 mac=A1B2C3D4E5F6 flash=16777216 rev=301 reset=1 heap=9 state=1 "
+                  "board=D flashmb=16 adc2=1 motion=1 gps=1 card=0 can=1 heard=0 ridelog=1 name=My 916",
+         "@spare": "@spare found=1 ain1=12 ain2=-3 therm=3298 ohm=0 rail5=5012 supply=13870 button=0 presses=0",
+         "@imu": "@imu found=1 ax=12 ay=-40 az=1003 gx=0 gy=1 gz=-2",
+         "@gps": "@gps heard=1 good=42 bad=0 fixes=7 valid=0 age=300 lat=0 lon=0 kmh100=0 sats=0 hdop10=0 alt=0 utc=0",
+         "@can": "@can on=1 kbps=500 frames=0 last=0",
+         "@log test flash": "@log test=1 where=2 rows=120 back=120",
+         "@log test card": "@log test=1 where=0 rows=120 back=-1"}
+
+
 def link(answers):
     l = Link.__new__(Link)
     l.log, l.cancelled, l.serial, l.partial = (lambda s: None), (lambda: False), Pretend(answers), b""
@@ -71,6 +82,44 @@ class Tests(unittest.TestCase):
                 ("@info", GOOD["@info"].replace("4194304", "2097152"), "Box answers")):
             got = outcomes({**GOOD, command: answer})
             self.assertEqual([t for t, o in got.items() if o == FAIL], [title], answer)
+
+    def test_rev_d(self):
+        got = outcomes(REV_D, expected="0.11")
+        self.assertEqual({t: o for t, o in got.items() if o != PASS}, {"Rev D: card": SKIP})        # no card in: nothing to test, nothing wrong
+        self.assertEqual([t for t in got if t.startswith("Rev D")],
+                         ["Rev D: spare inputs and supply", "Rev D: motion chip", "Rev D: GPS receiver", "Rev D: CAN", "Rev D: ride log in flash", "Rev D: card"])
+        self.assertEqual(outcomes({**REV_D, "@log test card": "@log test=1 where=1 rows=120 back=120"})["Rev D: card"], PASS)
+        with mock.patch.object(checks, "PART_SECONDS", 0.2), mock.patch.object(checks, "GPS_SECONDS", 0.2):
+            for command, answer, title in (
+                    ("@spare", "@spare found=0 ain1=0 ain2=0 therm=0 ohm=0 rail5=0 supply=13870 button=0 presses=0", "Rev D: spare inputs and supply"),
+                    ("@spare", REV_D["@spare"].replace("rail5=5012", "rail5=4300"), "Rev D: spare inputs and supply"),
+                    ("@imu", "@imu found=0 ax=0 ay=0 az=0 gx=0 gy=0 gz=0", "Rev D: motion chip"),
+                    ("@imu", REV_D["@imu"].replace("az=1003", "az=1900"), "Rev D: motion chip"),
+                    ("@gps", REV_D["@gps"].replace("heard=1 good=42", "heard=0 good=0"), "Rev D: GPS receiver"),
+                    ("@gps", REV_D["@gps"].replace("bad=0", "bad=30"), "Rev D: GPS receiver"),
+                    ("@can", "@can on=0 kbps=500 frames=0 last=0", "Rev D: CAN"),
+                    ("@log test flash", "@log test=1 where=2 rows=120 back=119", "Rev D: ride log in flash"),
+                    ("@log test flash", "@log test=1 where=0 rows=120 back=-1", "Rev D: ride log in flash"),
+                    ("@log test card", "@log test=1 where=1 rows=120 back=64", "Rev D: card"),
+                    ("@info", REV_D["@info"].replace("flashmb=16", "flashmb=4"), "Box answers")):
+                got = outcomes({**REV_D, command: answer})
+                self.assertEqual([t for t, o in got.items() if o == FAIL], [title], answer)
+        # on USB alone there is no 5 V rail to judge, and that is said, not failed
+        usb = Bench(link({**REV_D, "@spare": REV_D["@spare"].replace("rail5=5012 supply=13870", "rail5=20 supply=0")}), Operator())
+        usb.info = {"board": "D"}
+        outcome, said = usb.spare()
+        self.assertEqual(outcome, PASS)
+        self.assertIn("need 12 V", said)
+
+    def test_a_rev_b_is_not_asked_about_what_it_has_not_got(self):
+        for info in (GOOD["@info"], GOOD["@info"].replace(" name=", " board=B flashmb=4 adc2=0 motion=0 gps=0 card=0 can=0 heard=0 ridelog=0 name=")):
+            l = link({**GOOD, "@info": info})
+            results = Bench(l, Operator()).run(guided=False)
+            self.assertEqual({r.outcome for r in results}, {PASS})
+            self.assertFalse([r.title for r in results if r.title.startswith("Rev D")])
+            self.assertFalse([c for c in l.serial.asked if c.startswith(("@spare", "@imu", "@gps", "@can", "@log"))], info)
+        said = Bench(link({**GOOD, "@info": GOOD["@info"].replace(" name=", " board=B flashmb=4 name=")}), Operator()).run(only=[])[0].detail
+        self.assertIn("a rev B board", said)
 
     def test_old_firmware(self):
         self.assertEqual(outcomes(GOOD, expected="9.9")["Box answers"], FAIL)
@@ -103,7 +152,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(chosen("wb1, LED"), {"wb1", "led"})
         self.assertEqual(len(chosen("wb")), 4)
         self.assertRaises(LinkError, chosen, "nonsense")
-        self.assertEqual(sum(r.outcome == NOT_RUN for r in report.complete(results)), len(CHECKS) - 3)
+        self.assertEqual(sum(r.outcome == NOT_RUN for r in report.complete(results)), len([c for c in CHECKS if not c.rev_d]) - 3)
         self.assertIn("nothing failed, 13 not done", report.text(results, {}, "1.1"))
         for c in CHECKS:
             self.assertTrue(callable(getattr(Bench, c.work)), c.key)
