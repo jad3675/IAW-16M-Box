@@ -16,6 +16,7 @@
 #include "m16_bits.h"
 #include "m16_extra.h"
 #include "m16_gear.h"
+#include "m16_lc76g.h"
 #include "m16_nmea.h"
 #include "m16_ride.h"
 
@@ -104,9 +105,9 @@ struct Tally { int inGear = 0, said = 0, right = 0, out = 0, stray = 0; };
 /**
  * GearTest.kt's ride, statement for statement: four runs up through the gears and back, slipping
  * away from rest, a pull in each gear, a few seconds held, coasting with the clutch in, stops.
- * The GPS reports once a second, [lagS] late, with a little noise.
+ * The GPS reports every [every] seconds, [lagS] late, with a little noise.
  */
-static Tally rideRoad(gear::Tracker& tracker, const double* ratios, int nRatios, double lagS, int top = -1) {
+static Tally rideRoad(gear::Tracker& tracker, const double* ratios, int nRatios, double lagS, int top = -1, double every = 1.0) {
     if (top < 0) top = nRatios;
     long long seed = 7;
     auto rnd = [&] { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return double(seed) / 2147483647.0 - 0.5; };
@@ -120,7 +121,7 @@ static Tally rideRoad(gear::Tracker& tracker, const double* ratios, int nRatios,
         rpm = clutch ? std::fmax(1100.0, rpm - 4000 * dt) : v * ratios[g - 1];
         past.push_back({t, v});
         tracker.sample(t, int(rpm + rnd() * 30));
-        if (t - lastFix >= 1.0) {
+        if (t - lastFix >= every - 1e-6) {
             lastFix = t;
             double was = past.front().second;
             for (auto it = past.rbegin(); it != past.rend(); ++it) if (it->first <= t - lagS + 1e-9) { was = it->second; break; }
@@ -336,6 +337,15 @@ static void testGear() {
         CHECK(double(s.right) / s.said > 0.85, "lag %.1f: right %d of %d", lag, s.right, s.said);
         CHECK(double(s.said) / s.inGear > 0.7, "lag %.1f: said %d of %d", lag, s.said, s.inGear);
         CHECK(double(s.stray) / s.out < 0.35, "lag %.1f: a gear shown %d of %d samples out of gear", lag, s.stray, s.out);
+    }
+    // ten fixes a second, as the box sets its receiver to: no worse than one
+    for (double lag : {0.1, 0.3, 0.8}) {
+        gear::Model model(real, 6), slowModel(real, 6);
+        gear::Tracker tracker(model), slowTracker(slowModel);
+        Tally s = rideRoad(tracker, real, 6, lag, -1, 0.1), one = rideRoad(slowTracker, real, 6, lag);
+        CHECK(double(s.right) / s.said > double(one.right) / one.said && double(s.said) / s.inGear > double(one.said) / one.inGear,
+              "ten a second, lag %.1f: right %d of %d", lag, s.right, s.said);
+        CHECK(double(s.stray) / s.out <= double(one.stray) / one.out, "ten a second, lag %.1f: stray %d of %d", lag, s.stray, s.out);
     }
     {   // seeds that are wrong together are corrected by one factor: the 996's primary and two teeth more at the back
         double seeds[6];
@@ -631,17 +641,201 @@ static void testRing() {
     (void)buf;
 }
 
+// ------------------------------------------------------------------ the GPS receiver's I2C, against a pretend one
+
+/** An LC76G's I2C side, seen from its pins: three addresses, 10 ms between transfers, a clock it may hold. */
+struct PretendReceiver : lc76g::Pins {
+    // how it behaves
+    uint32_t stretchUs = 0;                    // holds the clock this long before answering its read address
+    uint32_t room = 4096;
+    int refuse = 0;                            // transfers it does not answer
+    int nackAfter = -1;                        // stops acknowledging after this many bytes of the command
+    bool dead = false, clockStuck = false;
+    int dataHeld = 0;                          // clocks for which it holds the data line down, left over from something cut off
+
+    // what happened
+    std::string got;
+    int commands = 0, transfers = 0, tooSoon = 0, badOrder = 0;
+    uint64_t us = 0;
+
+    bool mSda = true, mScl = true, sSda = true;
+    uint64_t holdUntil = 0, lastStop = 0;
+    enum { Idle, Address, Write, Read, Ignore } st = Idle;
+    int bit = 0; uint8_t sh = 0, addr = 0; bool ack = false, first = true;
+    std::vector<uint8_t> in, out; size_t outAt = 0;
+    uint32_t expect = 0; bool roomAsked = false;
+
+    bool lineSda() const { return mSda && sSda && dataHeld == 0; }
+    bool lineScl() const { return mScl && !clockStuck && us >= holdUntil; }
+    bool readSda() override { return lineSda(); }
+    bool readScl() override { return lineScl(); }
+    void waitUs(uint32_t n) override { us += n; }
+    void sda(bool r) override {
+        bool was = lineSda();
+        mSda = r;
+        if (!lineScl() || was == lineSda()) return;
+        if (was) { st = Address; bit = 0; sh = 0; ack = false; transfers++; if (!first && us - lastStop < 10000) tooSoon++; }
+        else { if (st == Write) finish(); st = Idle; sSda = true; lastStop = us; first = false; }
+    }
+    void scl(bool r) override {
+        bool was = mScl;
+        mScl = r;
+        if (r && !was) rise();
+        if (!r && was) fall();
+    }
+    void rise() {
+        if (dataHeld > 0) dataHeld--;
+        if ((st == Address || st == Write) && !ack && bit < 8) { sh = uint8_t(sh << 1 | (mSda ? 1 : 0)); bit++; }
+        else if (st == Read && ack) { if (mSda) st = Ignore; }                  // the master has had enough
+    }
+    void fall() {
+        if (st == Address || st == Write) {
+            if (bit == 8 && !ack) { ack = true; sSda = !take(); return; }
+            if (ack) {
+                ack = false; bit = 0; sSda = true;
+                if (st == Address) {
+                    if (addr == 0) { st = Ignore; return; }
+                    if (sh & 1) { st = Read; outAt = 0; holdUntil = us + stretchUs; put(); } else { st = Write; in.clear(); }
+                }
+                sh = 0;
+            }
+        } else if (st == Read) {
+            if (ack) { ack = false; bit = 0; outAt++; put(); }
+            else if (++bit == 8) { ack = true; sSda = true; }
+            else put();
+        }
+    }
+    void put() { uint8_t v = outAt < out.size() ? out[outAt] : 0xFF; sSda = v >> (7 - bit) & 1; }
+    bool take() {
+        if (st == Address) {
+            addr = uint8_t(sh >> 1);
+            bool read = sh & 1, mine = (addr == 0x50 && !read) || (addr == 0x54 && read && roomAsked) || (addr == 0x58 && !read && expect);
+            if (dead || !mine) { addr = 0; return false; }
+            if (refuse > 0) { refuse--; addr = 0; return false; }
+            return true;
+        }
+        in.push_back(sh);
+        return !(addr == 0x58 && nackAfter >= 0 && int(in.size()) > nackAfter);
+    }
+    static uint32_t word(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+    void finish() {
+        if (in.empty()) return;
+        if (addr == 0x50) {
+            if (in.size() != 8) { badOrder++; return; }
+            uint32_t a = word(&in[0]), b = word(&in[4]);
+            if (a == 0xAA510004 && b == 4) { roomAsked = true; out.clear(); for (int i = 0; i < 4; i++) out.push_back(uint8_t(room >> (8 * i))); }
+            else if (a == 0xAA531000 && roomAsked) expect = b;
+            else badOrder++;
+        } else if (addr == 0x58) {
+            if (in.size() == expect && (nackAfter < 0)) { got.assign(in.begin(), in.end()); commands++; } else badOrder++;
+            expect = 0;
+        }
+    }
+};
+
+static void testReceiverCommand() {
+    using lc76g::Sent;
+    std::string cmd = lc76g::TEN_A_SECOND;
+    CHECK(cmd == sentence("PAIR050,100"), "the command's checksum");
+    {
+        PretendReceiver r;
+        Sent s = lc76g::Mailbox(r).send(cmd.c_str());
+        CHECK(s == Sent::Yes && r.got == cmd && r.commands == 1 && r.transfers == 4, "sent %d, got '%s', %d transfers", int(s), r.got.c_str(), r.transfers);
+        CHECK(r.tooSoon == 0 && r.badOrder == 0 && r.us < 100000, "%d too close together, %d out of order, %u us", r.tooSoon, r.badOrder, unsigned(r.us));
+        CHECK(r.lineSda() && r.lineScl(), "the bus is left free for the motion chip");
+        CHECK(lc76g::Mailbox(r).send(cmd.c_str()) == Sent::Yes && r.commands == 2, "and it can be done again");
+    }
+    {
+        PretendReceiver r;
+        r.stretchUs = 200000;                  // sixteen times what the ESP32's own I2C would wait
+        CHECK(lc76g::Mailbox(r).send(cmd.c_str()) == Sent::Yes && r.got == cmd, "a clock held for 200 ms is waited for");
+        PretendReceiver busy;
+        busy.refuse = 6;
+        CHECK(lc76g::Mailbox(busy).send(cmd.c_str()) == Sent::Yes && busy.commands == 1 && busy.tooSoon == 0, "refused six times, then sent once");
+        PretendReceiver held;
+        held.dataHeld = 7;
+        CHECK(lc76g::Mailbox(held).send(cmd.c_str()) == Sent::Yes && held.got == cmd, "a data line left low is clocked free");
+    }
+    {   // it always comes back, and says why
+        PretendReceiver none;
+        none.dead = true;
+        CHECK(lc76g::Mailbox(none).send(cmd.c_str()) == Sent::NoAnswer && none.us < 1600000 && none.lineSda() && none.lineScl(), "nobody there: %u us", unsigned(none.us));
+        PretendReceiver stuck;
+        stuck.clockStuck = true;
+        CHECK(lc76g::Mailbox(stuck).send(cmd.c_str()) == Sent::BusStuck && stuck.us < 1600000, "clock held for ever: %u us", unsigned(stuck.us));
+        PretendReceiver low;
+        low.dataHeld = 1000;
+        CHECK(lc76g::Mailbox(low).send(cmd.c_str()) == Sent::BusStuck, "data held for ever");
+        PretendReceiver slow;
+        slow.stretchUs = 5000000;
+        CHECK(lc76g::Mailbox(slow).send(cmd.c_str()) != Sent::Yes && slow.us < 1600000 && slow.commands == 0, "a clock held for five seconds: %u us", unsigned(slow.us));
+        PretendReceiver full;
+        full.room = 10;
+        CHECK(lc76g::Mailbox(full).send(cmd.c_str()) == Sent::NoRoom && full.commands == 0, "no room");
+        PretendReceiver junk;
+        junk.room = 0xFFFFFFFF;
+        CHECK(lc76g::Mailbox(junk).send(cmd.c_str()) == Sent::NoRoom && junk.commands == 0, "an answer of all ones is no answer");
+        PretendReceiver half;
+        half.nackAfter = 5;
+        int before = half.transfers;
+        CHECK(lc76g::Mailbox(half).send(cmd.c_str()) == Sent::CutShort && half.transfers - before == 4, "cut off in the middle: not sent a second time");
+    }
+}
+
+/** Runs [secs] of a receiver giving a position every [everyMs]; returns how often the command was called for. */
+static int runRate(lc76g::Rate& rate, uint32_t& now, uint32_t& positions, double secs, uint32_t& everyMs, bool obeys = false, uint32_t* gap = nullptr) {
+    int sent = 0;
+    uint32_t end = now + uint32_t(secs * 1000), next = now + everyMs, last = 0;
+    for (; int32_t(now - end) < 0; now += 20) {
+        if (everyMs && int32_t(now - next) >= 0) { positions++; next += everyMs; }
+        if (rate.due(now, positions)) {
+            if (sent && gap && now - last < *gap) *gap = now - last;
+            last = now;
+            sent++;
+            if (obeys) { everyMs = 100; next = now + 100; }
+        }
+    }
+    return sent;
+}
+
+static void testRate() {
+    {
+        lc76g::Rate rate;
+        uint32_t now = 0xFFFFF000u, n = 0, every = 0;          // the box's clock comes round to nought during this
+        CHECK(runRate(rate, now, n, 60, every) == 0, "a receiver not heard is not told anything");
+        every = 1000;
+        CHECK(runRate(rate, now, n, 600, every, true) == 1 && rate.hz10() >= 97 && rate.hz10() <= 103, "one command, and ten a second after it: %u", rate.hz10());
+        every = 1000;                                          // it restarted, and is back at one
+        CHECK(runRate(rate, now, n, 60, every, true) == 1 && rate.hz10() >= 97, "a receiver that restarted is told again");
+        every = 0;
+        CHECK(runRate(rate, now, n, 60, every) == 0 && rate.hz10() == 0, "gone quiet: left alone");
+    }
+    {
+        lc76g::Rate rate;
+        uint32_t now = 500, n = 0, every = 100;
+        CHECK(runRate(rate, now, n, 600, every) == 0, "already at ten: a restarted box leaves it be");
+    }
+    {
+        lc76g::Rate rate;
+        uint32_t now = 500, n = 0, every = 1000, gap = 0xFFFFFFFF;
+        CHECK(runRate(rate, now, n, 7200, every, false, &gap) == lc76g::Rate::MOST && gap >= 10000, "never obeys: five times in two hours, %u ms apart at least", gap);
+        CHECK(rate.hz10() == 10, "one a second is what is shown: %u", rate.hz10());
+    }
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && !std::strcmp(argv[1], "--gear-dump")) { gearDump(); return 0; }
     if (argc > 1 && !std::strcmp(argv[1], "--csv")) { csvDump(); return 0; }
     testBoardAndInputs();
     testNmea();
     testGear();
+    testReceiverCommand();
+    testRate();
     testAim();
     testBits();
     testRows();
     testRing();
     if (failures) { std::printf("extra: %d FAILED\n", failures); return 1; }
-    std::printf("extra: board, inputs, GPS sentences, gear, AiM, serial bits, ride rows and the ring in flash. All passed.\n");
+    std::printf("extra: board, inputs, GPS sentences, the GPS receiver's command, gear, AiM, serial bits, ride rows and the ring in flash. All passed.\n");
     return 0;
 }

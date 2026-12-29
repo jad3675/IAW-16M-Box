@@ -157,7 +157,8 @@ From firmware 0.11, on a rev D board, once a second. What the board has and what
 
 ### 0A GPS, 19 bytes
 
-On a rev D, as each fix arrives from the receiver: once a second.
+On a rev D, as each fix arrives from the receiver: ten times a second from firmware 0.12, once the
+receiver has been told to (the first ten seconds or so, and all of 0.11, are once a second).
 
 | Offset | Size | |
 |---|---|---|

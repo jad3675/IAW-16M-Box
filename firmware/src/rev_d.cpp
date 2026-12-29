@@ -1,9 +1,9 @@
 // Rev D's parts. See rev_d.h. The sums and formats are in lib/m16box and tested on a desk
 // (host/extra_test.cpp); this file is the wiring between them and the chips.
 //
-//   UART1 RX  <-  LC76G GPS receiver, its NMEA sentences at 115200 (pin 39). Nothing is sent to it.
+//   UART1 RX  <-  LC76G GPS receiver, its NMEA sentences at 115200 (pin 39)
 //   RMT       ->  the AiM output (pin 25), since the GPS has taken the UART it used on rev B
-//   I2C 2     <-> LSM6DS3 motion chip (pins 32, 33)
+//   I2C 2     <-> LSM6DS3 motion chip (pins 32, 33); and, by hand, the one command the GPS receiver gets
 //   SPI       <-> microSD card (5, 18, 19, 23), card switch on pin 4
 //   TWAI      <-  CAN transceiver (13, 14), listening only; pin 15 is left alone, which keeps the transceiver silent
 //   pin 36    <-  the 12 V rail through 100 k over 10 k
@@ -15,6 +15,7 @@
 #include <SPI.h>
 #include <Wire.h>
 
+#include "driver/gpio.h"
 #include "driver/rmt_tx.h"
 #include "driver/uart.h"
 #include "esp_twai.h"
@@ -23,6 +24,7 @@
 #include "log_flash.h"
 #include "m16_bits.h"
 #include "m16_gear.h"
+#include "m16_lc76g.h"
 #include "m16_proto.h"
 #include "m16_nmea.h"
 #include "m16_ride.h"
@@ -49,6 +51,8 @@ Motion motionNow;
 Spare spareNow;
 volatile uint8_t gearNow = 0;
 volatile uint32_t gpsGood = 0, gpsBad = 0, buttonPresses = 0;
+volatile uint16_t gpsHz10 = 0;                 // fixes a second, in tenths, as counted
+volatile uint8_t gpsAsked = 0, gpsAnswer = 0;  // times told to go to ten, and how the last one went (lc76g::Sent)
 
 template <class T>
 T held(const T& v) {
@@ -210,6 +214,41 @@ bool imuStart() {
            imuWrite(extra::IMU_CTRL1_XL, extra::IMU_XL_104HZ_8G) && imuWrite(extra::IMU_CTRL2_G, extra::IMU_G_104HZ_1000DPS);
 }
 
+/** The second I2C bus as two plain pins, for the GPS receiver's command. The board has the pull-ups. */
+struct BusPins : lc76g::Pins {
+    BusPins() {
+        for (int pin : {PIN_SDA2, PIN_SCL2}) {
+            gpio_set_level(gpio_num_t(pin), 1);                // let go before it becomes an output
+            gpio_config_t c = {};
+            c.pin_bit_mask = 1ULL << pin;
+            c.mode = GPIO_MODE_INPUT_OUTPUT_OD;
+            gpio_config(&c);
+        }
+    }
+    void sda(bool release) override { gpio_set_level(gpio_num_t(PIN_SDA2), release); }
+    void scl(bool release) override { gpio_set_level(gpio_num_t(PIN_SCL2), release); }
+    bool readSda() override { return gpio_get_level(gpio_num_t(PIN_SDA2)); }
+    bool readScl() override { return gpio_get_level(gpio_num_t(PIN_SCL2)); }
+    void waitUs(uint32_t us) override {
+        if (us >= 1000) vTaskDelay(pdMS_TO_TICKS((us + 999) / 1000) + 1);      // one more: the first tick may be nearly over
+        else delayMicroseconds(us);
+    }
+};
+
+/** Tells the receiver to go to ten fixes a second. The motion chip's bus is borrowed for it, for about 60 ms. */
+void gpsFaster() {
+    Wire1.end();
+    lc76g::Sent s;
+    {
+        BusPins pins;
+        s = lc76g::Mailbox(pins).send(lc76g::TEN_A_SECOND);
+    }
+    Wire1.begin(PIN_SDA2, PIN_SCL2, 400000);
+    gpsAnswer = uint8_t(s);
+    static const char* const SAID[] = {"sent", "the bus is held down", "no answer", "no room", "cut short"};
+    Serial.printf("GPS receiver told to report ten times a second: %s\n", SAID[uint8_t(s)]);
+}
+
 volatile uint32_t rideNow = 0, rowsDropped = 0;
 volatile uint8_t logWhere = 0;                 // extra::frame::Log
 
@@ -220,11 +259,19 @@ void sensorTask(void*) {
     bool imu = false, wasDown = false;
     int misses = 0;
     uint32_t tick = 0, nextTry = 0;
+    lc76g::Rate rate;
     TickType_t wake = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(20));
         tick++;
         uint32_t now = millis();
+        if (rate.due(now, held(fixNow).count)) {
+            gpsFaster();
+            gpsAsked = rate.asked();
+            wake = xTaskGetTickCount();        // no hurrying to make up for the time it took
+            now = millis();
+        }
+        gpsHz10 = rate.hz10();
         if (!imu && int32_t(now - nextTry) >= 0) {
             imu = imuStart();
             nextTry = now + 2000;
@@ -673,7 +720,7 @@ void ridesPage(WiFiClient& c) {
     line("Board", isD ? String("rev D, ") + b.flashMb + " MB flash" : String("rev B"));
     if (isD) {
         line("GPS", !b.has(part::GPS) ? String("no receiver heard") : !extra::fixFresh(fx, millis()) ? String("receiver heard, no fix yet. ") + fx.sats + " satellites" :
-                    fixedText(fx.lat1e7 / 10, 6) + ", " + fixedText(fx.lon1e7 / 10, 6) + ", " + fixedText((fx.kmh100 + 5) / 10, 1) + " km/h, " + fx.sats + " satellites");
+                    fixedText(fx.lat1e7 / 10, 6) + ", " + fixedText(fx.lon1e7 / 10, 6) + ", " + fixedText((fx.kmh100 + 5) / 10, 1) + " km/h, " + fx.sats + " satellites, " + fixedText(gpsHz10, 1) + " fixes a second");
         line("Motion", m.valid ? fixedText(m.accelMg[0], 3) + ", " + fixedText(m.accelMg[1], 3) + ", " + fixedText(m.accelMg[2], 3) + " g" : String("no chip answering"));
         line("Card", cardIn ? String(unsigned(SD.cardSize() >> 20)) + " MB" : String("none"));
         line("Ride log in flash", ring.ready() ? String("about ") + unsigned(uint64_t(ring.sectors()) * ride::Ring::PER_SECTOR / 30 / 60) + " minutes" : String("none"));
@@ -818,9 +865,9 @@ bool command(const char* s, bool benching) {
         Serial.printf("\n@board %s\n", words);
     } else if (!strcmp(s, "@gps")) {
         Fix f = held(fixNow);
-        Serial.printf("\n@gps heard=%d good=%u bad=%u fixes=%u valid=%d age=%d lat=%d lon=%d kmh100=%u sats=%u hdop10=%u alt=%d utc=%u\n", held(brd).has(part::GPS),
+        Serial.printf("\n@gps heard=%d good=%u bad=%u fixes=%u valid=%d age=%d lat=%d lon=%d kmh100=%u sats=%u hdop10=%u alt=%d utc=%u hz10=%u asked=%u answer=%u\n", held(brd).has(part::GPS),
                       unsigned(gpsGood), unsigned(gpsBad), unsigned(f.count), extra::fixFresh(f, millis()), f.count ? int(millis() - f.atMs) : -1, int(f.lat1e7), int(f.lon1e7),
-                      f.kmh100, f.sats, f.hdop10, f.altM, unsigned(f.utc));
+                      f.kmh100, f.sats, f.hdop10, f.altM, unsigned(f.utc), unsigned(gpsHz10), unsigned(gpsAsked), unsigned(gpsAnswer));
     } else if (!strcmp(s, "@imu")) {
         Motion m = held(motionNow);
         Serial.printf("\n@imu found=%d ax=%d ay=%d az=%d gx=%d gy=%d gz=%d\n", m.valid, m.accelMg[0], m.accelMg[1], m.accelMg[2], m.gyroDps10[0], m.gyroDps10[1], m.gyroDps10[2]);

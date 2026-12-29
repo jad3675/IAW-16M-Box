@@ -245,7 +245,9 @@ export class Bench {
     }
     const good = Number(g.good), bad = Number(g.bad);
     if (good < 3) return [FAIL, `nothing heard from the receiver in ${GPS_SECONDS} seconds (${good} sentences, ${bad} damaged): U9, and its output to pin 39`];
-    const said = `${good} sentences, ${bad} damaged; ${g.valid === "1" ? `a fix, ${g.sats} satellites` : "no fix, which is usual indoors"}`;
+    // hz10: from 0.12. Reported, not judged: it takes the box ten seconds or so to raise it
+    const rate = Number(g.hz10 || 0) ? `; ${(Number(g.hz10) / 10).toFixed(1)} reports a second` : "";
+    const said = `${good} sentences, ${bad} damaged; ${g.valid === "1" ? `a fix, ${g.sats} satellites` : "no fix, which is usual indoors"}${rate}`;
     return bad * 10 > good ? [FAIL, said + ". Too many damaged"] : [PASS, said];
   }
 

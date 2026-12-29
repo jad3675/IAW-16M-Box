@@ -155,7 +155,7 @@ fuse when hot. See [../pcb-c/README.md](../pcb-c/README.md). New in rev D:
   series, same case): 1 in, 2 ground, 3 out. Its data sheet was not opened.
 - **Placement of the headers by JLC.** They are through-hole parts with their bodies hanging off
   the board edge. JLC's models for them have never been seen in the placement preview.
-- **The firmware for all of it** (0.11) has only met a desk and an emulator. CAN is listened to,
+- **The firmware for all of it** (0.12) has only met a desk and an emulator. CAN is listened to,
   not decoded. See [../docs/rev-d-firmware.md](../docs/rev-d-firmware.md).
 - **The 5 V rail is a switching regulator's.** Nothing has measured how clean it is. The fourth
   ADC channel is there so readings can be taken as a fraction of it.

@@ -154,6 +154,8 @@ class Bench:
         if good < 3:
             return FAIL, "nothing heard from the receiver in %d seconds (%d sentences, %d damaged): U9, and its output to pin 39" % (GPS_SECONDS, good, bad)
         said = "%d sentences, %d damaged; %s" % (good, bad, "a fix, %s satellites" % g["sats"] if g["valid"] == "1" else "no fix, which is usual indoors")
+        if int(g.get("hz10", 0)):                # from 0.12. Reported, not judged: it takes the box ten seconds or so to raise it
+            said += "; %.1f reports a second" % (int(g["hz10"]) / 10)
         return (FAIL, said + ". Too many damaged") if bad * 10 > good else (PASS, said)
 
     def can(self):

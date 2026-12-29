@@ -46,7 +46,7 @@ REV_D = {**GOOD,
                   "board=D flashmb=16 adc2=1 motion=1 gps=1 card=0 can=1 heard=0 ridelog=1 name=My 916",
          "@spare": "@spare found=1 ain1=12 ain2=-3 therm=3298 ohm=0 rail5=5012 supply=13870 button=0 presses=0",
          "@imu": "@imu found=1 ax=12 ay=-40 az=1003 gx=0 gy=1 gz=-2",
-         "@gps": "@gps heard=1 good=42 bad=0 fixes=7 valid=0 age=300 lat=0 lon=0 kmh100=0 sats=0 hdop10=0 alt=0 utc=0",
+         "@gps": "@gps heard=1 good=42 bad=0 fixes=7 valid=0 age=300 lat=0 lon=0 kmh100=0 sats=0 hdop10=0 alt=0 utc=0 hz10=100 asked=1 answer=0",
          "@can": "@can on=1 kbps=500 frames=0 last=0",
          "@log test flash": "@log test=1 where=2 rows=120 back=120",
          "@log test card": "@log test=1 where=0 rows=120 back=-1"}

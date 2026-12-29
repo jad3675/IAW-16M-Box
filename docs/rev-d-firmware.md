@@ -26,7 +26,7 @@ On a rev B no task for any of this is started and no pin a rev B leaves unconnec
 | Spare inputs, second ADS1115 | first I2C bus, 49h | Two 0 to 5 V inputs, the thermistor input (as millivolts and as ohms), and the 5 V sensor supply, each about 20 times a second |
 | Supply | 36 | The 12 V rail after the reverse diode, ten times a second |
 | Button | 2 | Pulled up by the pin; pressed reads low. It marks the ride log's rows while it is held. |
-| GPS, LC76G | 39 (in), 26 (reset) | Reads the receiver's sentences at 115200 baud: position, speed, course, time, satellites. **Nothing is sent to the receiver**, so it runs as it leaves the factory: one fix a second. |
+| GPS, LC76G | 39 (in), 26 (reset) | Reads the receiver's sentences at 115200 baud: position, speed, course, time, satellites. From 0.12 it is told to report ten times a second (below); before that, once. |
 | Motion, LSM6DS3 | second I2C bus (32, 33), 6Ah | +-8 g and +-1000 degrees a second, read 50 times a second |
 | Card | 5, 18, 19, 23; switch on 4 | Looked for every five seconds between rides. Rides are written to it as CSV. |
 | CAN, TJA1051 | 13, 14; 15 untouched | **Listening only.** Counts frames and remembers the last identifier. Pin 15 is left as the board's pull-up has it, which keeps the transceiver silent whatever the controller does. Nothing decodes the frames yet. |
@@ -39,10 +39,38 @@ Two things worth knowing about the choices:
   this receiver stretches the clock for up to 200 ms, which would have held up the motion chip on
   the same bus, and others report it locking up. The price is the UART, hence AiM on the pulse
   generator. Setting the receiver to ten fixes a second needs a command, which needs I2C or the
-  RX pad, and is left until a board is here to try it on.
+  RX pad. From 0.12 the box sends that one command over I2C, by hand (next section).
 - **The image's header says 4 MB of flash** so that it suits both modules, and the partition table
   is the 4 MB one. The firmware asks the chip its real size and keeps rides in whatever lies past
   4 MB. Updates over wifi work the same on both boards.
+
+## Ten fixes a second
+
+The receiver starts at one fix a second and does ten if told: `$PAIR050,100`. Its serial input is
+only a test pad on rev D, so the command goes over the second I2C bus. The code is
+`m16_lc76g.h`, from Quectel's I2C application note and what others have found on their boards.
+
+- **The box goes by what it counts, not by what the receiver answers.** Position sentences are
+  counted in three-second windows. After two slow ones in a row the command is sent; a receiver
+  already at ten (the box restarted, the receiver did not) is left alone, and one that has
+  restarted by itself is told again.
+- **At most five commands per start-up, at least ten seconds apart and further each time.** A second
+  command close behind one that worked is reported to restart the receiver, and one driver's
+  authors found that many dozens of commands upset it. Nothing is saved in the receiver.
+- **The bus is worked by hand for the command.** The receiver is reported to hold the clock for up to
+  200 ms and the ESP32's I2C hardware gives up at 13. The motion chip's readings pause for about
+  60 ms while it happens, or a second and a half at the very worst.
+- **If it never works, nothing is lost:** the sentences come over serial as before, once a second.
+
+`@gps` ends with `hz10=100 asked=1 answer=0`: fixes a second in tenths, commands sent, and how the
+last went (0 sent, 1 the bus is held down, 2 no answer, 3 no room, 4 cut short). The Rides page and
+the Box Tool show the rate too.
+
+**To settle on a real board:** whether the receiver sends position sentences at the full rate before
+it has a fix (if not, the later attempts are there for it), and how far its speed runs behind at ten.
+
+The gear logic is unchanged. On the test road it is right more often at ten a second than at one, and
+shows a gear sooner. `gps_time` in a ride file is whole seconds, so ten fixes share one: use `time_s`.
 
 ## Gear
 
@@ -121,11 +149,11 @@ which reads the packets back byte by byte.
 
 | | How |
 |---|---|
-| GPS sentences, gear, AiM additions, serial bit timing, ride rows, the ring in flash (wrap-round, a restart, power cut mid-write, a chip that refuses writes, damage) | `firmware/host/extra_test.cpp`, on a desk |
+| GPS sentences, the receiver's ten-a-second command against a pretend receiver (slow, refusing, stuck, missing), gear, AiM additions, serial bit timing, ride rows, the ring in flash (wrap-round, a restart, power cut mid-write, a chip that refuses writes, damage) | `firmware/host/extra_test.cpp`, on a desk |
 | Gear against the log viewer; a ride file in the viewer's own reader | `firmware/host/viewer_check.js` |
 | The flash past 4 MB: found, written to its last sector, read back, found again after a restart; a 4 MB chip left alone | `firmware/host/ring_emulated.py`, on an emulated ESP32 with 4 and 16 MB chips |
 | The tools' rev D checks | Against pretend boxes |
-| Everything in `src/rev_d.cpp` that talks to a chip: GPS serial, motion chip, card, CAN, the pulse generator, the second ADC | **Compiled only** |
+| Everything in `src/rev_d.cpp` that talks to a chip: GPS serial and the command on real pins, motion chip, card, CAN, the pulse generator, the second ADC | **Compiled only** |
 | Rev B behaviour with this firmware | The engine's own tests, unchanged. **Not yet flashed to the rev B board.** |
 
 `python run_tests.py` runs the first two rows and the tools; the emulator one is run by hand.
